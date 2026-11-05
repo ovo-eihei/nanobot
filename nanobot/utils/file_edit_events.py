@@ -4,9 +4,14 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path
-from typing import Any, Protocol, cast, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
-from rapidfuzz.distance import Indel, Opcode, Opcodes
+if TYPE_CHECKING:
+    from rapidfuzz.distance import Opcode, Opcodes
+
+# rapidfuzz is only needed to compute a diff between two file states, but it is
+# imported by the hook package at gateway startup, which pulls its native extension
+# into every process. The two functions below import it when they actually run.
 
 from nanobot.execution.files import FileSnapshot, WritableFile
 
@@ -51,6 +56,8 @@ class FileDiff:
 
     @classmethod
     def from_text(cls, before: str, after: str) -> FileDiff:
+        from rapidfuzz.distance import Indel
+
         before_lines = before.replace("\r\n", "\n").splitlines()
         after_lines = after.replace("\r\n", "\n").splitlines()
         opcodes = Indel.opcodes(before_lines, after_lines)
@@ -70,6 +77,8 @@ class FileDiff:
         )
 
     def _groups(self, context: int) -> Iterator[list[Opcode]]:
+        from rapidfuzz.distance import Opcode
+
         codes = list(self.opcodes)
         if not codes:
             return

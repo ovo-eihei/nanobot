@@ -2,6 +2,7 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from rapidfuzz.distance import Indel
 
 from agent.runner_helpers import make_run_spec
 from nanobot.agent.hooks import FileEditActivityHook
@@ -13,7 +14,6 @@ from nanobot.bus.outbound_events import ProgressEvent, StreamDeltaEvent, StreamE
 from nanobot.config.schema import AgentDefaults
 from nanobot.events import EventSink
 from nanobot.providers.base import LLMResponse, ToolCallRequest
-from nanobot.utils.file_edit_events import Indel
 from nanobot.utils.progress_events import output_events
 
 _MAX_TOOL_RESULT_CHARS = AgentDefaults().max_tool_result_chars
