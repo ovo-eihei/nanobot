@@ -5,6 +5,7 @@ import {
   consumeUrlBootstrapSecret,
   deriveWsUrl,
   fetchBootstrap,
+  GatewayRestartPendingError,
   loadSavedSecret,
   saveSecret,
 } from "@/lib/bootstrap";
@@ -113,7 +114,10 @@ export function useLocalGateway(prefetchChat: () => void) {
           onReauth: async (signal) => {
             try {
               return (await refreshClient(client, secret, credentials.runtimeSurface, signal)).url;
-            } catch {
+            } catch (error) {
+              // A planned restart is not an auth failure: let the caller wait the
+              // announced ETA instead of silently retrying a closing port.
+              if (error instanceof GatewayRestartPendingError) throw error;
               return null;
             }
           },

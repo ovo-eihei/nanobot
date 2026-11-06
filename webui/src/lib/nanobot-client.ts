@@ -1,3 +1,4 @@
+import { GatewayRestartPendingError } from "./bootstrap";
 import { uploadAttachments, uploadCapability, type AttachmentReference, type UploadCapability } from "../../../packages/client-events/attachments";
 import { DeliveryReceipts } from "../../../packages/client-events/delivery";
 import { decodeNotification } from "../../../packages/client-events/notifications";
@@ -1311,12 +1312,12 @@ export class NanobotClient {
     this.reconnectTimer = null;
   }
 
-  private scheduleReconnect(): void {
+  private scheduleReconnect(floorMs = 0): void {
     const controller = new AbortController();
     this.reconnectController = controller;
     this.setStatus("reconnecting");
     const attempt = this.reconnectAttempts++;
-    const delay = Math.min(500 * 2 ** attempt, this.maxBackoffMs);
+    const delay = Math.max(floorMs, Math.min(500 * 2 ** attempt, this.maxBackoffMs));
     this.reconnectTimer = setTimeout(async () => {
       this.reconnectTimer = null;
       if (controller.signal.aborted) return;
@@ -1324,7 +1325,15 @@ export class NanobotClient {
       if (this.options.onReauth) {
         try {
           refreshed = await this.options.onReauth(controller.signal);
-        } catch {
+        } catch (error) {
+          if (error instanceof GatewayRestartPendingError) {
+            // Planned restart: wait the ETA the gateway announced, then restart the
+            // dense 0.5/1/2s ladder once the service is actually back instead of
+            // burning those intervals against a port that is about to close.
+            this.reconnectAttempts = 0;
+            this.scheduleReconnect(error.retryAfterMs + 300);
+            return;
+          }
           // fall through to retry with current URL
         }
       }
