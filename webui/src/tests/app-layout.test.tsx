@@ -244,6 +244,17 @@ vi.mock("@/lib/bootstrap", () => ({
       this.name = "BootstrapAuthRequiredError";
     }
   },
+  // The restart-at-idle feature reads this off the bootstrap failure; the real
+  // module carries it, so the mock has to as well or `instanceof` sees undefined.
+  GatewayRestartPendingError: class GatewayRestartPendingError extends Error {
+    retryAfterMs: number;
+
+    constructor(retryAfterMs = 0) {
+      super("gateway restarting");
+      this.name = "GatewayRestartPendingError";
+      this.retryAfterMs = retryAfterMs;
+    }
+  },
   fetchBootstrap: vi.fn().mockResolvedValue({
     token: "tok",
     api_token: "api-tok",
