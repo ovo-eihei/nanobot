@@ -378,6 +378,11 @@
       "title": "nanobot に接続できませんでした",
       "gatewayHint": "gateway（`nanobot gateway`）が起動しており、このブラウザーから WebUI のアドレスに到達できることを確認してください。"
     },
+    "ingress": {
+      "title": "サインインセッションの有効期限が切れました",
+      "hint": "このゲートウェイは別のサインインサービスの後ろにあるため、WebUI パスワードではアクセスを回復できません。サインインページへリダイレクトしています。",
+      "retry": "リダイレクトを再試行"
+    },
     "auth": {
       "title": "nanobot に接続",
       "label": "WebUI パスワード",
@@ -2209,6 +2214,11 @@
     "activityWorked": "作業しました",
     "activityWorkedFor": "{{duration}}作業しました",
     "agentActivity": {
+      "detailInput": "入力",
+      "detailOutput": "出力",
+      "detailError": "エラー",
+      "toolRunSummary": "ツール実行 {{total}} 回",
+      "toolRunSummaryWithFailures": "ツール実行 {{total}} 回、うち {{failed}} 回失敗",
       "reviewingSources": "ソースを確認中",
       "reviewedSources": "ソースを確認しました",
       "reviewSourcesFailed": "ソースを確認できませんでした",

@@ -378,6 +378,11 @@
       "title": "No se pudo conectar con nanobot",
       "gatewayHint": "Asegúrate de que la gateway esté en ejecución (`nanobot gateway`) y de que este navegador pueda acceder a la dirección de la WebUI."
     },
+    "ingress": {
+      "title": "Tu sesión ha caducado",
+      "hint": "Esta puerta de enlace está detrás de un servicio de inicio de sesión aparte, así que la contraseña de la WebUI no puede restablecer el acceso. Redirigiendo a la página de inicio de sesión.",
+      "retry": "Reintentar la redirección"
+    },
     "auth": {
       "title": "Conectar con nanobot",
       "label": "Contraseña de WebUI",
@@ -2209,6 +2214,11 @@
     "activityWorked": "Trabajo completado",
     "activityWorkedFor": "Trabajó durante {{duration}}",
     "agentActivity": {
+      "detailInput": "Entrada",
+      "detailOutput": "Salida",
+      "detailError": "Error",
+      "toolRunSummary": "{{total}} llamadas a herramientas",
+      "toolRunSummaryWithFailures": "{{total}} llamadas a herramientas, {{failed}} fallidas",
       "reviewingSources": "Revisando fuentes",
       "reviewedSources": "Fuentes revisadas",
       "reviewSourcesFailed": "No se pudieron revisar las fuentes",

@@ -378,6 +378,11 @@
       "title": "Impossible de joindre nanobot",
       "gatewayHint": "Assurez-vous que la gateway est en cours d’exécution (`nanobot gateway`) et que ce navigateur peut atteindre son adresse WebUI."
     },
+    "ingress": {
+      "title": "Votre session de connexion a expiré",
+      "hint": "Cette passerelle se trouve derrière un service de connexion distinct : le mot de passe WebUI ne peut pas rétablir l'accès. Redirection vers la page de connexion.",
+      "retry": "Relancer la redirection"
+    },
     "auth": {
       "title": "Se connecter à nanobot",
       "label": "Mot de passe de la WebUI",
@@ -2209,6 +2214,11 @@
     "activityWorked": "Travail terminé",
     "activityWorkedFor": "Travail terminé en {{duration}}",
     "agentActivity": {
+      "detailInput": "Entrée",
+      "detailOutput": "Sortie",
+      "detailError": "Erreur",
+      "toolRunSummary": "{{total}} appels d'outils",
+      "toolRunSummaryWithFailures": "{{total}} appels d'outils, {{failed}} en échec",
       "reviewingSources": "Vérification des sources",
       "reviewedSources": "Sources vérifiées",
       "reviewSourcesFailed": "Impossible de vérifier les sources",

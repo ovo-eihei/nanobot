@@ -378,6 +378,11 @@
       "title": "Couldn't reach nanobot",
       "gatewayHint": "Make sure the gateway is running (`nanobot gateway`) and this browser can reach its WebUI address."
     },
+    "ingress": {
+      "title": "Your sign-in session has expired",
+      "hint": "This gateway sits behind a separate sign-in service, so the WebUI password cannot restore access. Redirecting you to sign in again.",
+      "retry": "Retry the redirect"
+    },
     "auth": {
       "title": "Connect to nanobot",
       "label": "WebUI password",
@@ -2362,6 +2367,11 @@
     "activityWorked": "Worked",
     "activityWorkedFor": "Worked for {{duration}}",
     "agentActivity": {
+      "detailInput": "Input",
+      "detailOutput": "Output",
+      "detailError": "Error",
+      "toolRunSummary": "{{total}} tool calls",
+      "toolRunSummaryWithFailures": "{{total}} tool calls, {{failed}} failed",
       "reviewingSources": "Reviewing sources",
       "reviewedSources": "Reviewed sources",
       "reviewSourcesFailed": "Could not review sources",

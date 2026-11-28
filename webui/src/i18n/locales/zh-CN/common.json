@@ -378,6 +378,11 @@
       "title": "无法连接到 nanobot",
       "gatewayHint": "请确认网关已启动（`nanobot gateway`），并且当前浏览器可以访问它的 WebUI 地址。"
     },
+    "ingress": {
+      "title": "登录会话已过期",
+      "hint": "本站由独立的登录服务前置鉴权，WebUI 密码无法恢复访问，正在跳转到登录页。",
+      "retry": "重试跳转"
+    },
     "auth": {
       "title": "连接到 nanobot",
       "label": "WebUI 密码",
@@ -2361,6 +2366,11 @@
     "activityWorkingFor": "处理中 {{duration}}",
     "activityWorked": "已处理",
     "agentActivity": {
+      "detailInput": "输入",
+      "detailOutput": "输出",
+      "detailError": "错误",
+      "toolRunSummary": "执行工具 {{total}} 次",
+      "toolRunSummaryWithFailures": "执行工具 {{total}} 次，其中 {{failed}} 次失败",
       "reviewingSources": "正在查阅资料",
       "reviewedSources": "已查阅资料",
       "reviewSourcesFailed": "查阅资料失败",

@@ -378,6 +378,11 @@
       "title": "nanobot에 연결할 수 없습니다",
       "gatewayHint": "gateway(`nanobot gateway`)가 실행 중이고 이 브라우저에서 WebUI 주소에 접근할 수 있는지 확인하세요."
     },
+    "ingress": {
+      "title": "로그인 세션이 만료되었습니다",
+      "hint": "이 게이트웨이는 별도의 로그인 서비스 뒤에 있어 WebUI 비밀번호로 접근을 복구할 수 없습니다. 로그인 페이지로 이동합니다.",
+      "retry": "다시 이동 시도"
+    },
     "auth": {
       "title": "nanobot에 연결",
       "label": "WebUI 비밀번호",
@@ -2209,6 +2214,11 @@
     "activityWorked": "작업함",
     "activityWorkedFor": "{{duration}} 동안 작업함",
     "agentActivity": {
+      "detailInput": "입력",
+      "detailOutput": "출력",
+      "detailError": "오류",
+      "toolRunSummary": "도구 호출 {{total}}회",
+      "toolRunSummaryWithFailures": "도구 호출 {{total}}회, 실패 {{failed}}회",
       "reviewingSources": "소스 검토 중",
       "reviewedSources": "소스 검토 완료",
       "reviewSourcesFailed": "소스를 검토하지 못함",

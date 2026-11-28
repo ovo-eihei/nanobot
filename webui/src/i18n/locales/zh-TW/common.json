@@ -378,6 +378,11 @@
       "title": "無法連線到 nanobot",
       "gatewayHint": "請確認閘道已啟動（`nanobot gateway`），並且目前瀏覽器可以存取它的 WebUI 位址。"
     },
+    "ingress": {
+      "title": "登入工作階段已過期",
+      "hint": "本站由獨立的登入服務前置驗證，WebUI 密碼無法恢復存取，正在跳轉至登入頁。",
+      "retry": "重試跳轉"
+    },
     "auth": {
       "title": "連線到 nanobot",
       "label": "WebUI 密碼",
@@ -2208,6 +2213,11 @@
     "activityWorked": "已處理",
     "activityWorkedFor": "已處理 {{duration}}",
     "agentActivity": {
+      "detailInput": "輸入",
+      "detailOutput": "輸出",
+      "detailError": "錯誤",
+      "toolRunSummary": "執行工具 {{total}} 次",
+      "toolRunSummaryWithFailures": "執行工具 {{total}} 次，其中 {{failed}} 次失敗",
       "reviewingSources": "正在查閱資料",
       "reviewedSources": "已查閱資料",
       "reviewSourcesFailed": "查閱資料失敗",

@@ -378,6 +378,11 @@
       "title": "Không thể kết nối tới nanobot",
       "gatewayHint": "Hãy chắc chắn gateway đang chạy (`nanobot gateway`) và trình duyệt này có thể truy cập địa chỉ WebUI của gateway."
     },
+    "ingress": {
+      "title": "Phiên đăng nhập đã hết hạn",
+      "hint": "Gateway này nằm sau một dịch vụ đăng nhập riêng, nên mật khẩu WebUI không thể khôi phục quyền truy cập. Đang chuyển hướng tới trang đăng nhập.",
+      "retry": "Thử chuyển hướng lại"
+    },
     "auth": {
       "title": "Kết nối với nanobot",
       "label": "Mật khẩu WebUI",
@@ -2209,6 +2214,11 @@
     "activityWorked": "Đã xử lý",
     "activityWorkedFor": "Đã xử lý trong {{duration}}",
     "agentActivity": {
+      "detailInput": "Đầu vào",
+      "detailOutput": "Đầu ra",
+      "detailError": "Lỗi",
+      "toolRunSummary": "{{total}} lần gọi công cụ",
+      "toolRunSummaryWithFailures": "{{total}} lần gọi công cụ, {{failed}} lần thất bại",
       "reviewingSources": "Đang xem lại nguồn",
       "reviewedSources": "Đã xem lại nguồn",
       "reviewSourcesFailed": "Không thể xem lại nguồn",

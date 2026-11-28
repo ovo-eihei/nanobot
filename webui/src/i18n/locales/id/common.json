@@ -378,6 +378,11 @@
       "title": "Tidak dapat menjangkau nanobot",
       "gatewayHint": "Pastikan gateway sedang berjalan (`nanobot gateway`) dan browser ini dapat menjangkau alamat WebUI-nya."
     },
+    "ingress": {
+      "title": "Sesi masuk Anda telah kedaluwarsa",
+      "hint": "Gateway ini berada di belakang layanan masuk terpisah, sehingga sandi WebUI tidak dapat memulihkan akses. Mengalihkan ke halaman masuk.",
+      "retry": "Coba pengalihan lagi"
+    },
     "auth": {
       "title": "Hubungkan ke nanobot",
       "label": "Kata sandi WebUI",
@@ -2209,6 +2214,11 @@
     "activityWorked": "Selesai memproses",
     "activityWorkedFor": "Diproses selama {{duration}}",
     "agentActivity": {
+      "detailInput": "Masukan",
+      "detailOutput": "Keluaran",
+      "detailError": "Galat",
+      "toolRunSummary": "{{total}} panggilan alat",
+      "toolRunSummaryWithFailures": "{{total}} panggilan alat, {{failed}} gagal",
       "reviewingSources": "Meninjau sumber",
       "reviewedSources": "Sumber ditinjau",
       "reviewSourcesFailed": "Tidak dapat meninjau sumber",
