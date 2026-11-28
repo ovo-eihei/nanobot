@@ -27,7 +27,7 @@ export function AboutSettingsView({ reportIssueUrl, versionCheck, starLink }: {
 }) {
   const { t } = useTranslation();
   const links = [
-    { key: "sourceCode", icon: Github, href: "https://github.com/HKUDS/nanobot" },
+    { key: "sourceCode", icon: Github, href: "https://github.com/ovo-eihei/nanobot" },
     { key: "documentation", icon: BookOpen, href: "https://nanobot.wiki/" },
     { key: "reportIssue", icon: MessageCircle, href: reportIssueUrl },
   ];
