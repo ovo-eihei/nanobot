@@ -289,7 +289,9 @@ describe("ThreadComposer — attachments", () => {
   it("rejects an oversized document before adding a chip", async () => {
     const file = pdfFile("oversized.pdf", 6 * 1024 * 1024 + 1);
 
-    render(<ThreadComposer onSend={vi.fn()} />);
+    // The default budget is now 1 GiB; pin the old value so this still exercises
+    // the rejection path rather than the new ceiling.
+    render(<ThreadComposer onSend={vi.fn()} ingressLimits={ingressLimits({ maxFileBytes: 6 * 1024 * 1024 })} />);
 
     const input = screen
       .getByLabelText(/message input/i)
@@ -720,7 +722,7 @@ describe("local attachment paths and video ingress", () => {
 
   it("explains the size and limit of a rejected browser video without losing the draft", () => {
     const onSend = vi.fn();
-    render(<ThreadComposer onSend={onSend} />);
+    render(<ThreadComposer onSend={onSend} ingressLimits={ingressLimits({ maxFileBytes: 20 * 1024 * 1024 })} />);
     const input = screen.getByLabelText(/message input/i);
     fireEvent.change(input, { target: { value: "keep this text" } });
     const file = new File([new Uint8Array(21 * 1024 * 1024)], "large.mp4", { type: "video/mp4" });
@@ -731,9 +733,10 @@ describe("local attachment paths and video ingress", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it("uploads picked video bytes with the existing independent video size/count allowance", async () => {
+  it("uploads picked video bytes inside the shared size budget", async () => {
     const onSend = vi.fn();
-    render(<ThreadComposer onSend={onSend} ingressLimits={ingressLimits({ maxFileBytes: 3 })} />);
+    // Video keeps an extra count slot but shares the per-file byte budget now.
+    render(<ThreadComposer onSend={onSend} ingressLimits={ingressLimits({ maxFileBytes: 1024 })} />);
     const input = screen.getByLabelText(/message input/i);
     const picker = input.closest("form")!.querySelector('input[type="file"]')!;
     fireEvent.change(picker, { target: { files: [new File(["movie"], "clip.mov", { type: "" })] } });

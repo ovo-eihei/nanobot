@@ -79,12 +79,9 @@ import {
 } from "@/components/thread/ModelPresetBadge";
 import type { ComposerUsageControl } from "@/components/thread/ComposerUsagePopover";
 import {
-  ACCEPT_ATTR,
-  acceptedAttachmentKind,
   MAX_ATTACHMENTS_PER_MESSAGE,
   MAX_ATTACHMENT_BYTES,
   MAX_TOTAL_ATTACHMENT_BYTES,
-  MAX_VIDEO_BYTES,
   MAX_VIDEOS_PER_MESSAGE,
   useAttachedImages,
   type AttachedImage,
@@ -584,9 +581,9 @@ export function ThreadComposer({
     const videos = attachments.filter((item) => item.kind === "video").length;
     if (videos > MAX_VIDEOS_PER_MESSAGE) return formatRejection("too_many_videos");
     if (attachments.length - videos > maxAttachments) return formatRejection("too_many_attachments");
-    const oversized = attachments.find((item) => queuedUploadBytes(item) > (item.kind === "video" ? MAX_VIDEO_BYTES : maxFileBytes));
+    const oversized = attachments.find((item) => queuedUploadBytes(item) > maxFileBytes);
     if (oversized) {
-      return formatUploadTooLarge(queuedUploadBytes(oversized), oversized.kind === "video" ? MAX_VIDEO_BYTES : maxFileBytes);
+      return formatUploadTooLarge(queuedUploadBytes(oversized), maxFileBytes);
     }
     const total = attachments.reduce((sum, item) => sum + (item.kind === "video" ? 0 : queuedUploadBytes(item)), 0);
     if (total > (ingressLimits?.attachments.max_total_bytes ?? MAX_TOTAL_ATTACHMENT_BYTES)) {
@@ -746,12 +743,12 @@ export function ThreadComposer({
       const { rejected } = enqueue(files);
       if (rejected.length > 0) {
         const { reason, file } = rejected[0];
-        if (reason === "empty_file" || reason === "unsupported_type") {
+        if (reason === "empty_file") {
           showToast?.({ message: formatRejection(reason), tone: "error", dedupeKey: `attachment:${reason}` });
           return;
         }
         setInlineError(reason === "too_large"
-          ? formatUploadTooLarge(file.size, acceptedAttachmentKind(file) === "video" ? MAX_VIDEO_BYTES : maxFileBytes)
+          ? formatUploadTooLarge(file.size, maxFileBytes)
           : formatRejection(reason));
       } else {
         setInlineError(null);
@@ -2058,7 +2055,7 @@ export function ThreadComposer({
                   })
                 }
                 formatError={(reason) => reason === "too_large"
-                  ? formatUploadTooLarge(img.file.size, img.kind === "video" ? MAX_VIDEO_BYTES : maxFileBytes)
+                  ? formatUploadTooLarge(img.file.size, maxFileBytes)
                   : formatRejection(reason)}
                 onRemove={() => removeChip(img.id)}
                 onKeyDown={onChipKey(img.id)}
@@ -2176,7 +2173,6 @@ export function ThreadComposer({
             <input
               ref={fileInputRef}
               type="file"
-              accept={ACCEPT_ATTR}
               multiple
               hidden
               onChange={onFilePick}

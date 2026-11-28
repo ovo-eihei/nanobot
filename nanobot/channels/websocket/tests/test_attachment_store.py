@@ -4,7 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from nanobot.channels.websocket.attachment_policy import AttachmentIngressLimits
+from nanobot.channels.websocket.attachment_policy import (
+    UPLOAD_TIMEOUT_SECONDS,
+    AttachmentIngressLimits,
+)
 from nanobot.channels.websocket.attachment_store import AttachmentStore, AttachmentUploadError
 from nanobot.utils.media_decode import save_base64_data_url
 
@@ -36,7 +39,7 @@ async def test_binary_larger_than_websocket_limit_preserves_layout(tmp_path):
 
 @pytest.mark.parametrize("mime,filename,pattern", [
     ("application/pdf", "../../report.pdf", r"[0-9a-f]{12}_.+\.pdf"),
-    ("video/webm", "ignored.webm", r"[0-9a-f]{12}\.webm"),
+    ("video/webm", "ignored.webm", r"[0-9a-f]{12}_ignored\.webm"),
     ("text/markdown", "notes.md", r"[0-9a-f]{12}_notes\.md"),
 ])
 async def test_document_and_video_layout_matches_legacy(tmp_path, mime, filename, pattern):
@@ -48,7 +51,7 @@ async def test_document_and_video_layout_matches_legacy(tmp_path, mime, filename
     import base64
     legacy = save_base64_data_url(
         f"data:{mime};base64," + base64.b64encode(b"attachment").decode(), tmp_path,
-        filename=filename if mime != "video/webm" else None,
+        filename=filename,
     )
     assert legacy is not None
     assert path.name[12:] == Path(legacy).name[12:]
@@ -80,8 +83,8 @@ async def test_reject_metadata_before_reading_body(tmp_path):
         pytest.fail("Rejected request body was read")
         yield b""
 
-    for owner, mime, size in [("", "image/png", 1), ("owner", "text/javascript", 1),
-                              ("owner", "image/png", 7 * 1024 * 1024),
+    for owner, mime, size in [("", "image/png", 1),
+                              ("owner", "image/png", 1024 ** 3 + 1),
                               ("owner", "image/png", 0)]:
         with pytest.raises(AttachmentUploadError):
             await store.upload(unread(), owner=owner, mime=mime, size=size)
@@ -220,7 +223,7 @@ async def test_restart_prunes_crash_remnants_but_not_committed_media(tmp_path, m
     abandoned = await upload(first)
     remove = Path(first.resolve([abandoned], owner="owner")[0])
     marker = tmp_path / ".pending-attachments" / remove.name
-    old = time.time() - first.ttl_seconds - first.upload_timeout - 1
+    old = time.time() - first.ttl_seconds - UPLOAD_TIMEOUT_SECONDS - 1
     os.utime(marker, (old, old))
     restarted = AttachmentStore(tmp_path)
     restarted.prune()
@@ -253,17 +256,16 @@ async def test_filename_collision_preserves_another_uploads_crash_marker(tmp_pat
     store.clear()
 
 
-async def test_video_upload_limit_explains_size_before_reading_body(tmp_path):
-    from nanobot.channels.websocket.attachment_policy import MAX_VIDEO_BYTES
-
+async def test_upload_limit_explains_size_before_reading_body(tmp_path):
     async def unread():
         pytest.fail("oversized upload body must not be consumed")
         yield b""
 
     with pytest.raises(AttachmentUploadError) as error:
         await AttachmentStore(tmp_path).upload(
-            unread(), owner="owner", mime="video/mp4", size=MAX_VIDEO_BYTES + 1,
+            unread(), owner="owner", mime="application/zip",
+            size=AttachmentIngressLimits().max_file_bytes + 1,
         )
-    assert "20 MiB" in str(error.value)
-    assert "20,971,521" in str(error.value)
+    assert "1 GiB" in str(error.value)
+    assert "1,073,741,825" in str(error.value)
     assert not list(tmp_path.iterdir())

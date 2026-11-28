@@ -198,7 +198,7 @@ async def test_incomplete_http_headers_have_a_deadline(monkeypatch):
 @pytest.mark.asyncio
 async def test_parsed_request_outlasts_header_deadline(tmp_path, monkeypatch):
     monkeypatch.setattr("nanobot.channels.websocket.binary_http._HTTP_HEADER_TIMEOUT_S", .1)
-    monkeypatch.setattr("nanobot.channels.websocket.binary_http._HTTP_CONNECTION_TIMEOUT_S", 1)
+    monkeypatch.setattr("nanobot.channels.websocket.binary_http.UPLOAD_REQUEST_TIMEOUT_SECONDS", 1)
     store = AttachmentStore(tmp_path, upload_timeout=1, upload_idle_timeout=.1)
     started = asyncio.Event()
 

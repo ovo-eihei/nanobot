@@ -256,10 +256,12 @@ async def test_inline_payload_rejected_and_failed_validation_keeps_upload(gatewa
 
 
 @pytest.mark.parametrize("mime,body", [
-    ("image/svg+xml", b"<svg/>"), ("text/javascript", b"alert(1)"),
-    ("image/png", b""), ("image/png", b"x" * (6 * 1024 * 1024 + 1)),
-], ids=["svg", "javascript", "empty", "oversized"])
+    ("image/png", b""),
+], ids=["empty"])
 async def test_http_policy_rejection_does_not_leave_files(gateway, mime, body):
+    # Only genuinely invalid metadata is refused now: an empty body. Type is no
+    # longer a rejection reason and the byte ceiling moved to 1 GiB, both covered
+    # at the store level.
     channel, _, http_url, ws_url = gateway
     async with connect(ws_url) as ws, aiohttp.ClientSession() as http:
         capability = (await event(ws, "ready"))["upload"]
@@ -269,6 +271,19 @@ async def test_http_policy_rejection_does_not_leave_files(gateway, mime, body):
         ) as response:
             assert response.status == 400
         assert not [p for p in channel.gateway.uploads.store.media_dir.rglob("*") if p.is_file()]
+
+
+async def test_any_content_type_is_accepted(gateway):
+    _, _, http_url, ws_url = gateway
+    async with connect(ws_url) as ws, aiohttp.ClientSession() as http:
+        capability = (await event(ws, "ready"))["upload"]
+        for mime, body in [("image/svg+xml", b"<svg/>"), ("text/javascript", b"alert(1)"),
+                           ("application/zip", b"PK\x03\x04")]:
+            async with http.post(http_url + capability["path"], data=body,
+                headers={"Authorization": f"Bearer {capability['token']}", "Content-Type": mime},
+                expect100=True,
+            ) as response:
+                assert response.status == 201, mime
 
 
 async def test_one_shot_handshake_token_is_not_an_upload_credential(gateway):

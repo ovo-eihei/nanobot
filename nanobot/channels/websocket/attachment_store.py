@@ -15,12 +15,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nanobot.channels.websocket.attachment_policy import (
-    DOCUMENT_MIME_ALLOWED,
-    MAX_VIDEOS_PER_MESSAGE,
     UPLOAD_IDLE_TIMEOUT_SECONDS,
-    UPLOAD_MIME_ALLOWED,
     UPLOAD_TIMEOUT_SECONDS,
     AttachmentIngressLimits,
+    upload_deadline_seconds,
     validate_upload_batch,
     validate_upload_size,
 )
@@ -55,12 +53,15 @@ class AttachmentStore:
         *,
         limits: AttachmentIngressLimits | None = None,
         max_pending: int = 128,
-        max_pending_bytes: int = 128 * 1024 * 1024,
+        max_pending_bytes: int = 2 * 1024 ** 3,
         ttl_seconds: float = 600,
-        upload_timeout: float = UPLOAD_TIMEOUT_SECONDS,
+        upload_timeout: float | None = None,
         upload_idle_timeout: float = UPLOAD_IDLE_TIMEOUT_SECONDS,
     ) -> None:
-        if min(max_pending, max_pending_bytes, ttl_seconds, upload_timeout, upload_idle_timeout) <= 0:
+        bounds = [max_pending, max_pending_bytes, ttl_seconds, upload_idle_timeout]
+        if upload_timeout is not None:
+            bounds.append(upload_timeout)
+        if min(bounds) <= 0:
             raise ValueError("Attachment store bounds must be positive")
         self.media_dir = media_dir
         self.limits = limits or AttachmentIngressLimits()
@@ -92,8 +93,6 @@ class AttachmentStore:
         self.prune()
         if not owner:
             raise AttachmentUploadError("Missing authenticated owner")
-        if mime not in UPLOAD_MIME_ALLOWED:
-            raise AttachmentUploadError("Unsupported attachment MIME")
         try:
             validate_upload_size(mime, size, limits=self.limits)
         except ValueError as exc:
@@ -110,10 +109,7 @@ class AttachmentStore:
         marker_created = False
         try:
             self.media_dir.mkdir(parents=True, exist_ok=True)
-            path = media_destination(
-                self.media_dir, mime,
-                filename=filename if mime in DOCUMENT_MIME_ALLOWED else None,
-            )
+            path = media_destination(self.media_dir, mime, filename=filename)
             self._journal.mkdir(parents=True, exist_ok=True)
             (self._journal / path.name).touch(exist_ok=False)
             marker_created = True
@@ -121,7 +117,11 @@ class AttachmentStore:
             # Exclusive creation prevents accidental overwrite or symlink following.
             with path.open("xb") as output:
                 created = True
-                async with asyncio.timeout(self.upload_timeout):
+                async with asyncio.timeout(
+                    self.upload_timeout
+                    if self.upload_timeout is not None
+                    else upload_deadline_seconds(size)
+                ):
                     iterator = aiter(chunks)
                     while True:
                         async with asyncio.timeout(self.upload_idle_timeout):
@@ -154,8 +154,6 @@ class AttachmentStore:
     def inspect(self, references: list[str], *, owner: str) -> list[StagedAttachment]:
         """Validate a complete batch without consuming it, allowing send retries."""
         self.prune()
-        if len(references) > self.limits.max_count + MAX_VIDEOS_PER_MESSAGE:
-            raise AttachmentUploadError("Too many attachments")
         if len(set(references)) != len(references):
             raise AttachmentUploadError("Duplicate attachment reference")
         entries: list[StagedAttachment] = []
@@ -164,6 +162,9 @@ class AttachmentStore:
             if entry is None or not owner or entry.owner != owner:
                 raise AttachmentUploadError("Invalid attachment reference")
             entries.append(entry)
+        videos = sum(entry.mime.startswith("video/") for entry in entries)
+        if videos > 1 or len(entries) > self.limits.max_count + (1 if videos else 0):
+            raise AttachmentUploadError("Too many attachments")
         try:
             validate_upload_batch([(e.mime, e.size) for e in entries], limits=self.limits)
         except ValueError as exc:
@@ -202,7 +203,10 @@ class AttachmentStore:
         """Remove abandoned uploads; never delete committed session media."""
         now = time.monotonic()
         # Crash remnants retain a marker; committed historical files never do.
-        cutoff = time.time() - self.ttl_seconds - self.upload_timeout
+        cutoff = time.time() - self.ttl_seconds - (
+            self.upload_timeout
+            if self.upload_timeout is not None else UPLOAD_TIMEOUT_SECONDS
+        )
         for marker in self._journal.glob("*"):
             if marker.is_file() and marker.stat().st_mtime < cutoff:
                 (self.media_dir / marker.name).unlink(missing_ok=True)

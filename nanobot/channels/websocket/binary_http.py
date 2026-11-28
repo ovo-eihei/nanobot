@@ -15,10 +15,12 @@ from aiohttp import web
 from aiohttp.web_protocol import RequestHandler
 from websockets.asyncio.server import ServerConnection
 
-from nanobot.channels.websocket.attachment_policy import UPLOAD_REQUEST_TIMEOUT_SECONDS
+from nanobot.channels.websocket.attachment_policy import (
+    MIN_UPLOAD_BYTES_PER_SECOND,
+    UPLOAD_REQUEST_TIMEOUT_SECONDS,
+)
 
 _HTTP_HEADER_TIMEOUT_S = 75.0
-_HTTP_CONNECTION_TIMEOUT_S = UPLOAD_REQUEST_TIMEOUT_SECONDS
 
 
 class BinaryHTTPBridge:
@@ -36,7 +38,7 @@ class BinaryHTTPBridge:
                 # This bridge remains the transport protocol while delegating
                 # HTTP parsing to RequestHandler on the same transport.
                 connection = cast(_BridgeConnection, request.transport.get_protocol())
-                connection.request_started()
+                connection.request_started(content_length=request.content_length)
             return await handler(request)
 
         self.http_server = web.Server(request_started, auto_decompress=False, keepalive_timeout=5)
@@ -99,11 +101,17 @@ class _BridgeConnection(ServerConnection):
         else:
             super().data_received(data)
 
-    def request_started(self) -> None:
+    def request_started(self, content_length: int | None = None) -> None:
         if self._prefix_timeout is not None:
             self._prefix_timeout.cancel()
+        # This timer covers the whole upload body, so it has to scale with the
+        # declared size: a flat budget would cut a multi-gigabyte transfer on a
+        # slow link. Stalled bodies are caught separately by the idle timeout.
+        deadline = UPLOAD_REQUEST_TIMEOUT_SECONDS
+        if content_length and content_length > 0:
+            deadline = max(deadline, content_length / MIN_UPLOAD_BYTES_PER_SECOND)
         self._prefix_timeout = asyncio.get_running_loop().call_later(
-            _HTTP_CONNECTION_TIMEOUT_S, self.transport.close,
+            deadline, self.transport.close,
         )
 
     def eof_received(self) -> None:

@@ -40,7 +40,6 @@ export type RestoredReadyImage = RestoredReadyAttachment;
  *
  * Callers localize these via the ``composer.imageRejected.*`` i18n table. */
 export type AttachmentError =
-  | "unsupported_type"
   | "empty_file"
   | "too_many_attachments" // non-video per-message cap reached before enqueue
   | "too_many_videos"      // video slot is already occupied
@@ -53,9 +52,10 @@ export type AttachmentError =
 type AttachmentCountError = Extract<AttachmentError, "too_many_attachments" | "too_many_videos">;
 
 export const MAX_ATTACHMENTS_PER_MESSAGE = 4;
-export const MAX_ATTACHMENT_BYTES = 6 * 1024 * 1024;
-export const MAX_TOTAL_ATTACHMENT_BYTES = 24 * 1024 * 1024;
-export const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
+// 1 GiB per file and per message. The server sends its own copy of these numbers
+// through bootstrap; these are the pre-bootstrap defaults.
+export const MAX_ATTACHMENT_BYTES = 1024 ** 3;
+export const MAX_TOTAL_ATTACHMENT_BYTES = 1024 ** 3;
 export const MAX_VIDEOS_PER_MESSAGE = 1;
 const VIDEO_MIME_BY_EXTENSION = new Map([
   [".mp4", "video/mp4"], [".webm", "video/webm"], [".mov", "video/quicktime"],
@@ -89,16 +89,6 @@ const DOCUMENT_MIME_BY_EXTENSION: ReadonlyMap<string, string> = new Map([
   [".cfg", "text/plain"],
 ]);
 
-const ACCEPTED_DOCUMENT_MIMES: ReadonlySet<string> = new Set(DOCUMENT_MIME_BY_EXTENSION.values());
-
-export const ACCEPT_ATTR = [
-  ...ACCEPTED_IMAGE_MIMES,
-  ...ACCEPTED_DOCUMENT_MIMES,
-  ...DOCUMENT_MIME_BY_EXTENSION.keys(),
-  ...VIDEO_MIME_BY_EXTENSION.values(),
-  ...VIDEO_MIME_BY_EXTENSION.keys(),
-].join(",");
-
 function extensionOf(name: string): string {
   const dot = name.lastIndexOf(".");
   return dot < 0 ? "" : name.slice(dot).toLowerCase();
@@ -120,14 +110,27 @@ function positiveLimit(value: number | null | undefined, fallback: number): numb
     : fallback;
 }
 
-export function acceptedAttachmentKind(file: File): AttachmentKind | null {
-  if (VIDEO_MIME_BY_EXTENSION.has(extensionOf(file.name))
-    || [...VIDEO_MIME_BY_EXTENSION.values()].includes(file.type)) return "video";
-  if (DOCUMENT_MIME_BY_EXTENSION.has(extensionOf(file.name))) return "file";
-  if (ACCEPTED_IMAGE_MIMES.has(file.type)) return "image";
-  const mime = mimeForFile(file);
-  if (ACCEPTED_DOCUMENT_MIMES.has(mime)) return "file";
-  return null;
+/** Extensions that carry no MIME type on some platforms but render inline. */
+const IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
+
+/**
+ * Every picked file is accepted: the kind only decides how it renders and which
+ * byte budget applies. Refusing a type here would desync from the server, which
+ * takes anything the browser can select.
+ */
+export function acceptedAttachmentKind(file: File): AttachmentKind {
+  const extension = extensionOf(file.name);
+  if (VIDEO_MIME_BY_EXTENSION.has(extension)) return "video";
+  // Extension wins over the browser-reported type: some pickers mislabel a .csv
+  // as image/png, and the chip should reflect what the file actually is.
+  if (DOCUMENT_MIME_BY_EXTENSION.has(extension)) return "file";
+  if (ACCEPTED_IMAGE_MIMES.has(file.type)
+    || file.type.startsWith("image/")
+    || IMAGE_EXTENSIONS.has(extension)) {
+    return "image";
+  }
+  if (file.type.startsWith("video/")) return "video";
+  return "file";
 }
 
 function dataUrlMime(dataUrl: string): string {
@@ -286,15 +289,11 @@ export function useAttachedImages({
 
       for (const file of files) {
         const kind = acceptedAttachmentKind(file);
-        if (!kind) {
-          rejected.push({ file, reason: "unsupported_type" });
-          continue;
-        }
         if (file.size === 0) {
           rejected.push({ file, reason: "empty_file" });
           continue;
         }
-        if (!restoringDraft && kind !== "image" && file.size > (kind === "video" ? MAX_VIDEO_BYTES : maxFileBytes)) {
+        if (!restoringDraft && kind !== "image" && file.size > maxFileBytes) {
           rejected.push({ file, reason: "too_large" });
           continue;
         }
@@ -328,7 +327,7 @@ export function useAttachedImages({
           queueMicrotask(() => {
             const work = entry.kind === "image"
               ? encodeImage(entry.file)
-              : encodeFile(entry.file, entry.kind === "video" ? MAX_VIDEO_BYTES : maxFileBytes);
+              : encodeFile(entry.file, maxFileBytes);
             work.then(
               (result) => {
                 if (result.ok) {
