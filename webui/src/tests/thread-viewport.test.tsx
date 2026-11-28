@@ -680,13 +680,13 @@ describe("ThreadViewport", () => {
     expect(scroller.scrollTop).toBe(1_200);
 
     act(() => {
-      // 20px from the tail still counts as reading it, so the reader is held there.
+      // A small upward nudge inside the bottom margin keeps the reader's position.
       scroller.scrollTop = 1_180;
       fireEvent.scroll(scroller);
       window.dispatchEvent(new Event("resize"));
     });
     await flushAnimationFrame();
-    expect(scroller.scrollTop).toBe(1_200);
+    expect(scroller.scrollTop).toBe(1_180);
 
     act(() => {
       scroller.scrollTop = 1_000;
@@ -697,7 +697,7 @@ describe("ThreadViewport", () => {
     // A reader parked away from the tail keeps their position through layout growth.
     act(() => {
       Object.defineProperty(scroller, "scrollHeight", { configurable: true, value: 1_500 });
-      scroller.scrollTop = 400;
+      scroller.scrollTop = 900;
       fireEvent.scroll(scroller);
       window.dispatchEvent(new Event("resize"));
     });
@@ -707,7 +707,7 @@ describe("ThreadViewport", () => {
       window.dispatchEvent(new Event("resize"));
     });
     await flushAnimationFrame();
-    expect(scroller.scrollTop).toBe(400);
+    expect(scroller.scrollTop).toBe(900);
 
     act(() => {
       scroller.scrollTop = 1_200;

@@ -39,7 +39,6 @@ import {
   type GenericToolStatus,
   parseGenericToolTrace,
 } from "@/components/thread/activity/generic-tool-model";
-import { LatestActivityWheel } from "@/components/thread/activity/LatestActivityWheel";
 import { ReasoningRow } from "@/components/thread/activity/ReasoningRow";
 import { compactReasoningPreview } from "@/components/thread/activity/reasoning-preview";
 import { describeMcpActivity } from "@/components/thread/activity/mcp-activity-model";
@@ -351,11 +350,13 @@ function FoldedAgentActivity({
       : t("message.agentActivity.toolRunSummary", { total: toolRunTotal })
     : null;
   const showActivityPreview = isTurnStreaming && hasVisibleActivity && !outerExpanded && !hideHeader && !retryStatus;
+  // Folded, the newest step still opens itself: a one-line ticker alone hides the
+  // input and output of the operation that just ran.
   const preview = useMemo(() => {
     if (!showActivityPreview) return null;
     const row = latestActivityRow(activityMessages, fileEditsByMessage, cliAppsByName, mcpPresetsByName);
-    return row ? <LatestActivityWheel row={row} visible={pageVisible && threadVisible} /> : null;
-  }, [showActivityPreview, activityMessages, fileEditsByMessage, cliAppsByName, mcpPresetsByName, pageVisible, threadVisible]);
+    return row ? <ActivityDetailGroup>{row}</ActivityDetailGroup> : null;
+  }, [showActivityPreview, activityMessages, fileEditsByMessage, cliAppsByName, mcpPresetsByName]);
   const workingLabel = (duration: string) => t("message.activityWorkingFor", {
     duration,
     defaultValue: "Working for {{duration}}",

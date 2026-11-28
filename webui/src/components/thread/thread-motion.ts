@@ -160,6 +160,10 @@ export class ThreadMotionCoordinator {
   private submittedPromptId: string | null = null;
   private measurementFrameId: number | null = null;
   private geometryDirty = false;
+  // Set when the reader scrolls toward the tail, cleared by scrolling away. A small
+  // upward nudge at the bottom must not look like a return to the tail, otherwise the
+  // reader cannot creep up through the last few lines.
+  private resumeFollowArmed = false;
 
   constructor(options: ThreadMotionCoordinatorOptions) {
     this.camera = options.camera;
@@ -200,6 +204,7 @@ export class ThreadMotionCoordinator {
 
   anchorSubmittedPrompt(promptId: string): void {
     this.camera.reset();
+    this.resumeFollowArmed = false;
     this.submittedPromptId = promptId;
     this.mode = "anchor-prompt";
     this.invalidateGeometry();
@@ -242,6 +247,11 @@ export class ThreadMotionCoordinator {
     }
     const event = canScroll ? "user-scroll" : "boundary-scroll";
     const transitioned = this.transition(event);
+    if (this.mode === "browsing-history" && canScroll) {
+      this.resumeFollowArmed = towardLatest;
+    } else if (transitioned && this.mode === "browsing-history") {
+      this.resumeFollowArmed = false;
+    }
     if (!transitioned) return;
     this.camera.cancel();
   }
@@ -252,6 +262,7 @@ export class ThreadMotionCoordinator {
 
   private transitionToAutoFollow(cancelCamera: boolean): void {
     if (!this.transition("resume-follow")) return;
+    this.resumeFollowArmed = false;
     if (cancelCamera) this.camera.cancel();
     this.onAutoFollow?.();
     this.invalidateGeometry();
@@ -331,9 +342,13 @@ export class ThreadMotionCoordinator {
         }
         return "navigation";
       case "browsing-history":
-        // Scrolling back to the tail is an explicit return to it, so growth is
-        // followed again from there. Anywhere else the reader owns the position.
-        if (!nearLiveTail) return "user";
+        // Only a reader who scrolled toward the tail returns to following. An
+        // upward nudge inside the bottom margin stays where it put them.
+        if (!nearLiveTail) {
+          this.resumeFollowArmed = false;
+          return "user";
+        }
+        if (!this.resumeFollowArmed) return "user";
         this.resumeAutoFollow();
         return "automatic";
       default:
@@ -350,6 +365,7 @@ export class ThreadMotionCoordinator {
     this.geometryDirty = false;
     this.camera.reset();
     this.turnId = null;
+    this.resumeFollowArmed = false;
     this.mode = "idle";
     this.historyNavigationPromptId = null;
     this.submittedPromptId = null;

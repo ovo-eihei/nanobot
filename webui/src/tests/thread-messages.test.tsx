@@ -721,7 +721,8 @@ describe("ThreadMessages", () => {
       { id: "tool", role: "tool", kind: "trace", content: "web_search(query)", turnId: "automation", createdAt: now },
     ]} isStreaming activeTurnId="automation" runStartedAt={(now - 3_000) / 1000} />);
     expect(screen.getByRole("button", { name: "Working for 3s" })).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByTestId("latest-activity-wheel")).toBeInTheDocument();
+    // Folded, the newest step stays readable; this call has no output to expand yet.
+    expect(screen.getByTestId("activity-line").textContent).toContain("query");
     expect(screen.queryByTestId("activity-reasoning-marker")).not.toBeInTheDocument();
   });
 

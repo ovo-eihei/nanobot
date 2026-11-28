@@ -527,7 +527,9 @@ describe("AgentActivityCluster", () => {
       <AgentActivityCluster messages={[liveReasoning]} isTurnStreaming hasBodyBelow />,
     );
     expect(screen.getByRole("button", { name: /^Working for / })).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByTestId("latest-activity-wheel")).toHaveTextContent("checking files");
+    // Folded, the newest step is still open: its summary and its full detail.
+    expect(screen.getByTestId("activity-detail-panel")).toHaveTextContent("checking files");
+    expect(screen.getByTestId("activity-line")).toHaveTextContent("checking files");
 
     rerender(
       <AgentActivityCluster
@@ -536,7 +538,7 @@ describe("AgentActivityCluster", () => {
         hasBodyBelow
       />,
     );
-    expect(screen.queryByTestId("latest-activity-wheel")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("activity-detail-panel")).not.toBeInTheDocument();
     expect(screen.queryByTestId("agent-activity-content")).not.toBeInTheDocument();
     const disclosure = screen.getByRole("button", { name: "Worked" });
     expect(disclosure).toHaveAttribute("aria-expanded", "false");
@@ -1548,8 +1550,9 @@ describe("AgentActivityCluster", () => {
     );
 
     expect(screen.getByText("Planning a focused search for official sources")).toBeInTheDocument();
-    expect(screen.queryByText("Thinking…")).not.toBeInTheDocument();
-    expect(screen.queryByText("Thinking")).not.toBeInTheDocument();
+    // The state label lives in the open panel's heading, not in the row itself.
+    expect(screen.getByTestId("activity-line")).not.toHaveTextContent("Thinking");
+    expect(screen.getByTestId("activity-detail-panel")).toHaveTextContent("Thinking…");
   });
 
   it("labels rejected CLI app calls as failed instead of ran", () => {
@@ -2574,7 +2577,8 @@ describe("reasoning rows inside an activity block", () => {
     render(
       <AgentActivityCluster messages={messages} isTurnStreaming hasBodyBelow={false} />,
     );
-    expect(screen.queryByTestId("activity-detail-panel")).toBeNull();
+    // Folded, the newest thinking step already shows its full text.
+    expect(screen.getByTestId("activity-detail-panel")).toHaveTextContent("latest thought");
 
     fireEvent.click(screen.getByRole("button", { name: /^Working for / }));
 
