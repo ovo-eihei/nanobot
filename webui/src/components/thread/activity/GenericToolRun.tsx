@@ -66,11 +66,13 @@ function buildPanel(
       .map((field) => `${field.key}: ${field.value}`)
       .join("\n");
     const sections = [
-      ...(argumentsText ? [{ label: t("message.agentActivity.detailInput"), value: argumentsText }] : []),
+      ...(argumentsText
+        ? [{ label: t("message.agentActivity.detailInput"), value: formatDetailValue(argumentsText) }]
+        : []),
       ...(item.result !== undefined && item.result !== null
         ? [{ label: t("message.agentActivity.detailOutput"), value: formatDetailValue(item.result) }]
         : []),
-      ...(item.error ? [{ label: t("message.agentActivity.detailError"), value: item.error }] : []),
+      ...(item.error ? [{ label: t("message.agentActivity.detailError"), value: formatDetailValue(item.error) }] : []),
     ];
     return { heading: items.length > 1 ? item.trace.name : undefined, sections };
   }).filter((block) => block.sections.length > 0);

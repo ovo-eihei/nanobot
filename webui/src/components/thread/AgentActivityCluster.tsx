@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { MarkdownText } from "@/components/MarkdownText";
 import { cliAppInitials, mcpPresetInitials } from "@/components/CliAppMentionText";
 import { ActivityStep } from "@/components/thread/activity/ActivityStep";
+import { ActivityDetailGroup } from "@/components/thread/activity/ActivityDetailGroup";
 import { ActivityDetailPanel, formatDetailValue } from "@/components/thread/activity/ActivityDetailPanel";
 import { coalesceActivityMessages } from "@/components/thread/activity/activity-message-model";
 import {
@@ -46,6 +47,7 @@ import { ThinkingReasoningShell } from "@/components/thread/activity/ThinkingRea
 import { WebActivityRow } from "@/components/thread/activity/WebActivityRow";
 import {
   describeTraceLine,
+  traceInputText,
 } from "@/components/thread/activity/trace-activity-model";
 import { WebSearchActionRow, WebSearchRun } from "@/components/thread/activity/WebSearchRun";
 import { webSearchRunsByTraceLine } from "@/components/thread/activity/web-search-model";
@@ -974,9 +976,9 @@ function ActivityTraceTimeline({
 
   if (!items.length) return null;
   return (
-    <>
+    <ActivityDetailGroup>
       {items}
-    </>
+    </ActivityDetailGroup>
   );
 }
 
@@ -1050,16 +1052,20 @@ function ActivityTraceRow({
       />
     );
   }
-  // Offer the inline panel only when there is more than the call itself to read:
-  // a row that just echoes its own arguments gains nothing from a second copy.
-  const sections = [
+  // Command and result belong together: a reader asking what actually ran should not
+  // have to reconstruct it from the one-line summary. A row with nothing beyond its own
+  // call stays a hover row - the panel would only echo what is already on the line.
+  const observations = [
     ...(state?.result !== undefined && state?.result !== null
       ? [{ label: t("message.agentActivity.detailOutput"), value: formatDetailValue(state.result) }]
       : []),
     ...(state?.error
-      ? [{ label: t("message.agentActivity.detailError"), value: state.error }]
+      ? [{ label: t("message.agentActivity.detailError"), value: formatDetailValue(state.error) }]
       : []),
   ];
+  const sections = observations.length
+    ? [{ label: t("message.agentActivity.detailInput"), value: formatDetailValue(traceInputText(line)) }, ...observations]
+    : [];
   return (
     <ActivityStep
       icon={Icon}

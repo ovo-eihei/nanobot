@@ -1423,7 +1423,7 @@ describe("ThreadViewport", () => {
     }
   });
 
-  it("keeps gestures inside an expanded activity panel out of the history path", () => {
+  it("keeps touch inside an expanded activity panel out of the history path", () => {
     const onLoadOlder = vi.fn();
     const { container } = render(
       <ThreadViewport messages={messages} isStreaming={false}
@@ -1436,8 +1436,8 @@ describe("ThreadViewport", () => {
     panel.setAttribute("data-thread-internal-scroll", "");
     scroller.appendChild(panel);
 
-    // Reading a long tool output must not page the transcript or pause auto-follow.
-    fireEvent.wheel(panel, { deltaY: -100 });
+    // Touch inside a panel scrolls the panel, not the transcript camera. (Wheel is
+    // deliberately different: at the panel's edge it chains to the transcript.)
     fireEvent.touchStart(panel, { touches: [{ clientX: 100, clientY: 200 }] });
     fireEvent.touchMove(panel, { touches: [{ clientX: 100, clientY: 380 }] });
     fireEvent.touchEnd(panel);

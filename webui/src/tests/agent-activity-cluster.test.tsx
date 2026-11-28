@@ -12,6 +12,14 @@ function openLiveActivity() {
   fireEvent.click(screen.getByRole("button", { name: /^Working for / }));
 }
 
+// A step's own label only: an expanded detail panel lives inside the same row, so
+// textContent would mix the row with the panel it just opened.
+function activityStepLabels() {
+  return screen.getAllByTestId("activity-step").map(
+    (row) => row.querySelector('[data-testid="activity-line"]')?.textContent ?? "",
+  );
+}
+
 // These DOM tests exercise disclosure/source contracts; the real shadow renderer runs in browser tests.
 vi.mock("@/components/thread/activity/DiffSyntaxHighlight", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/components/thread/activity/DiffSyntaxHighlight")>();
@@ -131,8 +139,7 @@ describe("AgentActivityCluster", () => {
       </ExecSessionCommandsContext.Provider>,
     );
     openLiveActivity();
-    const rows = screen.getAllByTestId("activity-step").map((row) => row.textContent);
-    expect(rows).toEqual([
+    expect(activityStepLabels()).toEqual([
       "Command still running npm test --token ••••",
       "Read file README.md",
       "Command failed (exit 7) npm test --token ••••",
@@ -150,7 +157,7 @@ describe("AgentActivityCluster", () => {
         arguments: { session_id: id }, phase: "end", result: "Exit code: 0\nElapsed: 2.0s" }] };
     render(<AgentActivityCluster messages={[message]} isTurnStreaming hasBodyBelow={false} />);
     openLiveActivity();
-    expect(screen.getAllByTestId("activity-step").map((row) => row.textContent)).toEqual([
+    expect(activityStepLabels()).toEqual([
       "Command completed", "Reading file later.txt",
     ]);
   });
@@ -167,7 +174,7 @@ describe("AgentActivityCluster", () => {
       ] };
     render(<AgentActivityCluster messages={[message]} isTurnStreaming hasBodyBelow={false} />);
     openLiveActivity();
-    expect(screen.getAllByTestId("activity-step").map((row) => row.textContent)).toEqual([
+    expect(activityStepLabels()).toEqual([
       "Command still running", "Command completed", "Reading file later.txt",
     ]);
   });
@@ -1847,10 +1854,15 @@ describe("AgentActivityCluster", () => {
     );
     expect(row).toBeInTheDocument();
     expect(row).not.toHaveAttribute("title");
-    expect(screen.queryByText(/Permission denied/)).not.toBeInTheDocument();
+    // The newest step opens its panel on arrival, so the failure is readable in full -
+    // but only after redaction: the payload carries an Authorization header and a token.
+    const panel = screen.getByTestId("activity-detail-panel");
+    expect(panel).toHaveTextContent(/Permission denied/);
+    expect(panel.textContent).toMatch(/<redacted>/);
+    expect(panel.textContent).not.toMatch(/super-secret|sk-live-secret/);
+    expect(panel.textContent).toMatch(/"authorization"\s*:\s*"?<redacted>/i);
     expect(screen.queryByText(/super-secret/)).not.toBeInTheDocument();
     expect(screen.queryByText(/sk-live-secret/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Authorization/)).not.toBeInTheDocument();
   });
 
   it("redacts credentials from generic tool URL details", () => {
@@ -1871,9 +1883,12 @@ describe("AgentActivityCluster", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /^Worked/ }));
 
-    expect(screen.queryByText(/password|signed-secret/)).not.toBeInTheDocument();
+    // The download URL is shown because the row now carries its input, but the
+    // credentials inside it are redacted rather than displayed.
+    const panel = screen.getByTestId("activity-detail-panel");
+    expect(panel.textContent).not.toMatch(/password|signed-secret/);
+    expect(panel.textContent).toMatch(/<redacted>/);
     expect(screen.getByText("Completed Download asset")).toBeInTheDocument();
-    expect(screen.queryByText(/example\.com/)).not.toBeInTheDocument();
   });
 
   it("summarizes long shell traces instead of dumping scripts", () => {
@@ -2340,7 +2355,8 @@ describe("AgentActivityCluster", () => {
     );
     expect(row).toBeInTheDocument();
     expect(row).not.toHaveAttribute("title");
-    expect(screen.queryByText("Image provider quota exceeded")).not.toBeInTheDocument();
+    // The failure text belongs in the opened panel so the reader can act on it.
+    expect(screen.getByTestId("activity-detail-panel")).toHaveTextContent("Image provider quota exceeded");
   });
 
   it("does not add a secondary evidence row when evidence is missing", () => {
@@ -2533,7 +2549,6 @@ describe("AgentActivityCluster", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: /^Worked/ }));
-    fireEvent.click(screen.getByTestId("activity-toggle"));
 
     const panel = screen.getByTestId("activity-detail-panel");
     expect(panel).toBeInTheDocument();

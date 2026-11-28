@@ -15,6 +15,34 @@ export interface TraceDescription {
   host?: string;
 }
 
+/**
+ * The call as the agent made it - command text when the tool took one, otherwise
+ * its arguments. Rendered through the panel's redacting formatter before display;
+ * never used for matching or decisions.
+ */
+export function traceInputText(line: string): string {
+  const trimmed = line.trim();
+  const match = /^([a-zA-Z0-9_.-]+)\((.*)\)$/s.exec(trimmed);
+  if (!match) return trimmed;
+  const args = match[2].trim();
+  if (!args) return trimmed;
+  try {
+    const parsed = JSON.parse(args) as unknown;
+    if (typeof parsed === "string") return parsed;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const record = parsed as Record<string, unknown>;
+      for (const key of ["command", "cmd", "script", "input"]) {
+        const value = record[key];
+        if (typeof value === "string" && value.trim()) return value;
+      }
+      return JSON.stringify(parsed);
+    }
+  } catch {
+    // Not JSON (a bare shell string): show it as written.
+  }
+  return args;
+}
+
 export function describeTraceLine(
   line: string,
   status: GenericToolStatus,

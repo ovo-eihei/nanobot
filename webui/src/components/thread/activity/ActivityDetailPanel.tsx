@@ -1,3 +1,5 @@
+import { useEffect, useLayoutEffect, useRef } from "react";
+
 import { redactActivityText } from "./activity-text";
 import { cn } from "@/lib/utils";
 
@@ -53,12 +55,41 @@ export function ActivityDetailPanel({
   blocks: ActivityDetailBlock[];
   className?: string;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // Streaming output appends to the bottom: stay there while the reader has not
+  // scrolled away, exactly like the transcript's own follow behaviour.
+  const stickToLatestRef = useRef(true);
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !stickToLatestRef.current) return;
+    el.scrollTop = el.scrollHeight - el.clientHeight;
+  }, [blocks]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent) => {
+      const downwards = event.deltaY > 0;
+      const atTop = el.scrollTop <= 1;
+      const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+      // At an edge the delta belongs to the surrounding transcript: let it bubble
+      // instead of stranding the reader inside one box.
+      if (downwards ? atBottom : atTop) return;
+      event.stopPropagation();
+      if (!downwards) stickToLatestRef.current = false;
+    };
+    el.addEventListener("wheel", onWheel, { passive: true });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
   return (
     <div
+      ref={scrollRef}
       data-testid="activity-detail-panel"
       data-thread-internal-scroll=""
       className={cn(
-        "flex max-h-72 flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-md border border-border/60 bg-muted/40 px-2.5 py-2",
+        "flex max-h-72 flex-col gap-2.5 overflow-y-auto rounded-md border border-border/60 bg-muted/40 px-2.5 py-2",
         className,
       )}
     >

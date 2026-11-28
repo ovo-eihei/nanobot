@@ -1090,10 +1090,6 @@ export const ThreadViewport = forwardRef<ThreadViewportHandle, ThreadViewportPro
         event.defaultPrevented
         || event.ctrlKey
         || Math.abs(event.deltaY) <= Math.abs(event.deltaX)
-        // A nested scroll region (an expanded activity panel) owns its own wheel:
-        // reading a long tool output must not also drag the transcript through history.
-        || (event.target instanceof Element
-          && event.target.closest("[data-thread-internal-scroll]") !== null)
       ) {
         return;
       }

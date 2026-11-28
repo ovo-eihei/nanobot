@@ -1,9 +1,10 @@
-import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
 import { StreamingLabelSheen } from "@/components/ui/streaming-label-sheen";
 import { formControlFocusClassName } from "@/components/ui/form-control";
 import { HoverHint, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useActivityDetailGroup } from "./ActivityDetailGroup";
 import { cn } from "@/lib/utils";
 
 export type ActivityStepTone = "neutral" | "active" | "success" | "error";
@@ -58,9 +59,21 @@ export function ActivityStep({
 }: ActivityStepProps) {
   const lineRef = useRef<HTMLDivElement>(null);
   const [hintOpen, setHintOpen] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const [localPanelOpen, setLocalPanelOpen] = useState(false);
   const panelId = useId();
+  const group = useActivityDetailGroup();
   const expandable = panel !== undefined;
+  // Inside an activity group the single open slot lives in the group; standalone
+  // rows (tests, previews) keep their own toggle.
+  const panelOpen = group ? group.openKey === panelId : localPanelOpen;
+  const togglePanel = () => {
+    if (group) group.toggle(panelId);
+    else setLocalPanelOpen((current) => !current);
+  };
+  useEffect(() => {
+    if (!expandable || !group) return;
+    return group.register(panelId);
+  }, [expandable, group, panelId]);
   const textLabel = typeof label === "string" ? [label, detail].filter(Boolean).join("\n") : undefined;
   const activityMarker = (
     <span
@@ -142,7 +155,7 @@ export function ActivityStep({
               data-testid="activity-toggle"
               aria-expanded={panelOpen}
               aria-controls={panelId}
-              onClick={() => setPanelOpen((current) => !current)}
+              onClick={togglePanel}
               className={cn(
                 "w-full min-w-0 appearance-none rounded-sm bg-transparent text-left",
                 formControlFocusClassName,
