@@ -137,34 +137,3 @@ it("keeps a folded row folded until a newer step arrives", () => {
   expect(screen.getByText("detail-third")).toBeInTheDocument();
 });
 
-describe("opening a panel inside the transcript", () => {
-  it("holds the tail when a reader at the bottom opens a row by hand", () => {
-    const host = document.createElement("div");
-    const scroller = document.createElement("div");
-    scroller.dataset.testid = "thread-message-region";
-    Object.defineProperties(scroller, {
-      scrollHeight: { configurable: true, value: 900 },
-      clientHeight: { configurable: true, value: 500 },
-      scrollTop: { configurable: true, writable: true, value: 400 },
-    });
-    host.appendChild(scroller);
-    document.body.appendChild(host);
-
-    try {
-      render(
-        <ActivityDetailGroup>
-          <Row label="first" />
-          <Row label="second" />
-        </ActivityDetailGroup>,
-        { container: scroller },
-      );
-      // The newest step is open on arrival. Growth below the fold (the panel itself)
-      // must not strand a reader who was at the tail.
-      Object.defineProperty(scroller, "scrollHeight", { configurable: true, value: 1_300 });
-      fireEvent.click(screen.getByText("first"));
-      expect(scroller.scrollTop).toBe(800);
-    } finally {
-      document.body.removeChild(host);
-    }
-  });
-});

@@ -630,7 +630,7 @@ describe("ThreadViewport", () => {
     }
   });
 
-  it.each(["wheel", "touch"])("lets %s interrupt anchoring without resuming output follow at the tail", (input) => {
+  it.each(["wheel", "touch"])("lets %s interrupt anchoring, then resumes output follow at the tail", (input) => {
     const clock = controlAnimationFrames();
     const threaded = [...submittedMessages, submittedAnswer];
     const { container, rerender } = render(<ThreadViewport messages={threaded} isStreaming />);
@@ -664,12 +664,15 @@ describe("ThreadViewport", () => {
     expect(scroller.scrollTop).toBe(1_300);
     expect(screen.getByRole("button", { name: "Scroll to bottom" })).toBeInTheDocument();
 
-    scroll(1_404);
-    expect(screen.queryByRole("button", { name: "Scroll to bottom" })).not.toBeInTheDocument();
+    // The reader asks to go back to the tail: growth is followed from there on.
+    fireEvent.click(screen.getByRole("button", { name: "Scroll to bottom" }));
+    clock.frame(300);
+    expect(scroller.scrollTop).toBe(1_404);
+    // Back at the tail, streaming growth is followed again.
     mockScrollGeometry(scroller, 2_100, 500, scroller.scrollTop);
     act(() => window.dispatchEvent(new Event("resize")));
     clock.frame(0);
-    expect(scroller.scrollTop).toBe(1_404);
+    expect(scroller.scrollTop).toBe(1_600);
   });
 
   it("keeps uncommanded scrolling user-owned through layout changes and a tail reversal", async () => {
@@ -677,12 +680,13 @@ describe("ThreadViewport", () => {
     expect(scroller.scrollTop).toBe(1_200);
 
     act(() => {
+      // 20px from the tail still counts as reading it, so the reader is held there.
       scroller.scrollTop = 1_180;
       fireEvent.scroll(scroller);
       window.dispatchEvent(new Event("resize"));
     });
     await flushAnimationFrame();
-    expect(scroller.scrollTop).toBe(1_180);
+    expect(scroller.scrollTop).toBe(1_200);
 
     act(() => {
       scroller.scrollTop = 1_000;
@@ -690,10 +694,10 @@ describe("ThreadViewport", () => {
       scroller.scrollTop = 1_100;
       fireEvent.scroll(scroller);
     });
-    // A partial return must not let later layout clamping resume follow.
+    // A reader parked away from the tail keeps their position through layout growth.
     act(() => {
       Object.defineProperty(scroller, "scrollHeight", { configurable: true, value: 1_500 });
-      scroller.scrollTop = 900;
+      scroller.scrollTop = 400;
       fireEvent.scroll(scroller);
       window.dispatchEvent(new Event("resize"));
     });
@@ -703,7 +707,7 @@ describe("ThreadViewport", () => {
       window.dispatchEvent(new Event("resize"));
     });
     await flushAnimationFrame();
-    expect(scroller.scrollTop).toBe(900);
+    expect(scroller.scrollTop).toBe(400);
 
     act(() => {
       scroller.scrollTop = 1_200;
@@ -2223,7 +2227,8 @@ describe("ThreadViewport", () => {
         rerender(viewport([...running.slice(0, -1), { ...answer, content: "even more output" }], "running"));
         notifyResize();
         clock.frame(0);
-        expect(scroller.scrollTop).toBe(settledTop);
+        // A reader following the tail keeps following; a reader who took over does not.
+        expect(scroller.scrollTop).toBe(ownership === "opening follow" ? 2_400 : settledTop);
       } finally {
         resizeObserver.restore();
       }

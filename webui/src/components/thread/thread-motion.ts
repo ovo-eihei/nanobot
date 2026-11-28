@@ -6,13 +6,14 @@ import type {
 type ThreadMotionMode =
   | "idle"
   | "follow-latest"
+  | "follow-output"
   | "anchor-prompt"
   | "reading-prompt"
   | "navigating-latest"
   | "navigating-history"
   | "browsing-history";
 
-type AutomaticThreadMotionMode = "idle" | "follow-latest";
+type AutomaticThreadMotionMode = "idle" | "follow-latest" | "follow-output";
 
 type ThreadMotionEvent =
   | "navigate-latest"
@@ -38,6 +39,14 @@ const THREAD_MOTION_TRANSITIONS: Readonly<
     "resume-follow": "current-automatic-mode",
   },
   "follow-latest": {
+    "navigate-latest": "navigating-latest",
+    "navigate-history": "navigating-history",
+    "user-scroll": "browsing-history",
+  },
+  // A live turn pins the submitted prompt first; once output exists, a reader who
+  // is at the tail keeps following it. v0.4.2 dropped this mode in favour of
+  // anchoring only, which left ordinary text streaming unattended.
+  "follow-output": {
     "navigate-latest": "navigating-latest",
     "navigate-history": "navigating-history",
     "user-scroll": "browsing-history",
@@ -151,9 +160,6 @@ export class ThreadMotionCoordinator {
   private submittedPromptId: string | null = null;
   private measurementFrameId: number | null = null;
   private geometryDirty = false;
-  // Only input toward latest may resume follow; layout can also return a
-  // reading position to the tail without the user scrolling forward.
-  private resumeFollowArmed = false;
 
   constructor(options: ThreadMotionCoordinatorOptions) {
     this.camera = options.camera;
@@ -172,10 +178,10 @@ export class ThreadMotionCoordinator {
     if (this.turnId === turnId) return;
     this.turnId = turnId;
     // Opening a running conversation still positions its initial history once,
-    // but subsequent output must not keep pulling the reader to the tail.
+    // then settles into the automatic mode for a live turn (tail-following).
     if (turnId && this.mode === "follow-latest") {
       this.camera.cancel();
-      this.mode = "idle";
+      this.mode = this.automaticMode();
     }
     this.invalidateGeometry();
   }
@@ -194,7 +200,6 @@ export class ThreadMotionCoordinator {
 
   anchorSubmittedPrompt(promptId: string): void {
     this.camera.reset();
-    this.resumeFollowArmed = false;
     this.submittedPromptId = promptId;
     this.mode = "anchor-prompt";
     this.invalidateGeometry();
@@ -237,11 +242,6 @@ export class ThreadMotionCoordinator {
     }
     const event = canScroll ? "user-scroll" : "boundary-scroll";
     const transitioned = this.transition(event);
-    if (this.mode === "browsing-history" && canScroll) {
-      this.resumeFollowArmed = towardLatest;
-    } else if (transitioned && this.mode === "browsing-history") {
-      this.resumeFollowArmed = false;
-    }
     if (!transitioned) return;
     this.camera.cancel();
   }
@@ -252,7 +252,6 @@ export class ThreadMotionCoordinator {
 
   private transitionToAutoFollow(cancelCamera: boolean): void {
     if (!this.transition("resume-follow")) return;
-    this.resumeFollowArmed = false;
     if (cancelCamera) this.camera.cancel();
     this.onAutoFollow?.();
     this.invalidateGeometry();
@@ -328,19 +327,13 @@ export class ThreadMotionCoordinator {
       case "navigating-history":
         if (!this.camera.isFollowing()) {
           this.transition("navigation-settled");
-          if (nearLiveTail) {
-            this.resumeAutoFollow();
-          } else {
-            this.resumeFollowArmed = false;
-          }
+          if (nearLiveTail) this.resumeAutoFollow();
         }
         return "navigation";
       case "browsing-history":
-        if (!nearLiveTail) {
-          this.resumeFollowArmed = false;
-          return "user";
-        }
-        if (!this.resumeFollowArmed) return "user";
+        // Scrolling back to the tail is an explicit return to it, so growth is
+        // followed again from there. Anywhere else the reader owns the position.
+        if (!nearLiveTail) return "user";
         this.resumeAutoFollow();
         return "automatic";
       default:
@@ -357,7 +350,6 @@ export class ThreadMotionCoordinator {
     this.geometryDirty = false;
     this.camera.reset();
     this.turnId = null;
-    this.resumeFollowArmed = false;
     this.mode = "idle";
     this.historyNavigationPromptId = null;
     this.submittedPromptId = null;
@@ -377,7 +369,7 @@ export class ThreadMotionCoordinator {
   }
 
   private automaticMode(): AutomaticThreadMotionMode {
-    return this.turnId ? "idle" : "follow-latest";
+    return this.turnId ? "follow-output" : "follow-latest";
   }
 
   private transition(event: ThreadMotionEvent): boolean {
@@ -435,6 +427,12 @@ export class ThreadMotionCoordinator {
       return;
     }
     if (this.mode === "follow-latest") {
+      if (geometry.maxScrollTop - geometry.scrollTop > GEOMETRY_EPSILON_PX) {
+        this.camera.jumpTo(geometry.maxScrollTop);
+      }
+      return;
+    }
+    if (this.mode === "follow-output") {
       if (geometry.maxScrollTop - geometry.scrollTop > GEOMETRY_EPSILON_PX) {
         this.camera.jumpTo(geometry.maxScrollTop);
       }
