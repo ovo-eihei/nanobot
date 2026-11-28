@@ -378,6 +378,26 @@ export default function App() {
   if (state.status === "auth") {
     return <AuthForm onSecret={bootstrapWithSecret} />;
   }
+  if (state.status === "ingress") {
+    // The proxy, not the gateway, refused us: say so rather than ask for a secret that
+    // cannot work, and keep a manual retry for the case where the auto redirect is
+    // still inside its cooldown.
+    return (
+      <div className="flex h-full w-full items-center justify-center px-4 text-center">
+        <div className="flex max-w-md flex-col items-center gap-3">
+          <p className="text-lg font-semibold">{t("app.ingress.title")}</p>
+          <p className="text-sm text-muted-foreground">{t("app.ingress.hint")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => window.location.assign(`${window.location.origin}/`)}
+          >
+            {t("app.ingress.retry")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
   if (state.status === "error") {
     return (
       <div className="flex h-full w-full items-center justify-center px-4 text-center">

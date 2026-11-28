@@ -5,6 +5,7 @@ import {
   deriveWsUrl,
   fetchBootstrap,
 } from "@/lib/bootstrap";
+import { IngressAuthRequiredError } from "@/lib/ingress-auth";
 
 describe("bootstrap helpers", () => {
   afterEach(() => {
@@ -87,6 +88,32 @@ describe("bootstrap helpers", () => {
       ws_path: "/",
       ws_url: "wss://proxy.example/",
     });
+  });
+
+  it("separates an ingress 401 from the gateway's own 401", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 401,
+        text: async () => "login_required",
+      })),
+    );
+
+    await expect(fetchBootstrap()).rejects.toBeInstanceOf(IngressAuthRequiredError);
+  });
+
+  it("keeps a gateway 401 on the WebUI secret path", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 401,
+        text: async () => "Unauthorized",
+      })),
+    );
+
+    await expect(fetchBootstrap()).rejects.toThrow("bootstrap failed: HTTP 401");
   });
 
   it("consumes bootstrap secrets from the URL fragment", () => {

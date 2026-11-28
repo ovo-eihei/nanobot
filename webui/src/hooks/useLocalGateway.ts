@@ -10,6 +10,7 @@ import {
   saveSecret,
 } from "@/lib/bootstrap";
 import { clearStoredComposerDrafts } from "@/lib/composer-draft";
+import { isIngressAuthError, redirectToIngressLogin } from "@/lib/ingress-auth";
 import { NanobotClient } from "@/lib/nanobot-client";
 import { activateReloadCache, clearReloadCache } from "@/lib/reload-cache";
 import { createRuntimeHost, isNativeRuntime, toRuntimeSurface } from "@/lib/runtime";
@@ -29,6 +30,7 @@ type ReadyGateway = {
 };
 
 type GatewayState = ReadyGateway | { status: "loading" } | { status: "auth" }
+  | { status: "ingress" }
   | { status: "error"; message: string };
 
 function bootstrapCredentials(boot: BootstrapResponse, fallbackSurface: RuntimeSurface) {
@@ -48,6 +50,8 @@ function tokenRefreshDelayMs(expiresAt: number): number {
 }
 
 function isBootstrapAuthRequired(error: unknown): boolean {
+  // An ingress rejection has its own recovery path; it is never a wrong secret.
+  if (isIngressAuthError(error)) return false;
   if (error instanceof BootstrapAuthRequiredError) return true;
   const msg = error instanceof Error ? error.message : String(error);
   return msg.includes("HTTP 401") || msg.includes("HTTP 403");
@@ -70,6 +74,19 @@ export function useLocalGateway(prefetchChat: () => void) {
     owner.current = null;
     client?.close();
   }, []);
+
+  /**
+   * The proxy stopped trusting this browser. Nothing typed into the WebUI secret form
+   * can fix that, so drop the session and hand the document to the proxy's own login
+   * redirect; if a redirect just ran, stay on the notice instead of looping.
+   */
+  const handleIngressAuthLoss = useCallback(() => {
+    ++attempt.current;
+    closeClient();
+    clearGatewayCaches();
+    setState({ status: "ingress" });
+    redirectToIngressLogin();
+  }, [closeClient]);
 
   const refreshClient = useCallback(async (
     client: NanobotClient, secret: string, fallbackSurface: RuntimeSurface, signal?: AbortSignal,
@@ -118,6 +135,7 @@ export function useLocalGateway(prefetchChat: () => void) {
               // A planned restart is not an auth failure: let the caller wait the
               // announced ETA instead of silently retrying a closing port.
               if (error instanceof GatewayRestartPendingError) throw error;
+              if (isIngressAuthError(error)) handleIngressAuthLoss();
               return null;
             }
           },
@@ -129,6 +147,10 @@ export function useLocalGateway(prefetchChat: () => void) {
           modelName: boot.model_name ?? null, ingressLimits: boot.limits ?? null });
       } catch (error) {
         if (generation !== attempt.current) return;
+        if (isIngressAuthError(error)) {
+          handleIngressAuthLoss();
+          return;
+        }
         if (isBootstrapAuthRequired(error)) {
           clearGatewayCaches();
           if (onAuthRejected) onAuthRejected();
@@ -138,7 +160,7 @@ export function useLocalGateway(prefetchChat: () => void) {
         }
       }
     })();
-  }, [prefetchChat, refreshClient]);
+  }, [closeClient, handleIngressAuthLoss, prefetchChat, refreshClient]);
 
   useEffect(() => {
     bootstrapWithSecret(consumeUrlBootstrapSecret() || loadSavedSecret());
@@ -158,7 +180,12 @@ export function useLocalGateway(prefetchChat: () => void) {
       try {
         await refreshClient(client, secretRef.current, runtimeSurface, controller.signal);
       } catch (error) {
-        if (controller.signal.aborted || owner.current !== client || !isBootstrapAuthRequired(error)) return;
+        if (controller.signal.aborted || owner.current !== client) return;
+        if (isIngressAuthError(error)) {
+          handleIngressAuthLoss();
+          return;
+        }
+        if (!isBootstrapAuthRequired(error)) return;
         closeClient();
         clearGatewayCaches();
         setState({ status: "auth" });
@@ -168,7 +195,7 @@ export function useLocalGateway(prefetchChat: () => void) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [client, closeClient, expiresAt, refreshClient, runtimeSurface]);
+  }, [client, closeClient, expiresAt, handleIngressAuthLoss, refreshClient, runtimeSurface]);
 
   const changeModelName = useCallback((modelName: string | null) => {
     setState((current) => current.status === "ready" ? { ...current, modelName } : current);

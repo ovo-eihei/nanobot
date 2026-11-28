@@ -1,4 +1,5 @@
 import type { BootstrapResponse } from "./types";
+import { isIngressAuthBody, IngressAuthRequiredError } from "./ingress-auth";
 import { fetchWithTimeout } from "./http";
 
 const SECRET_STORAGE_KEY = "nanobot-webui.bootstrap-secret";
@@ -90,6 +91,13 @@ export async function fetchBootstrap(
   }, timeoutMs);
   if (!res.ok) {
     if (res.status === 401 || res.status === 403) {
+      // Both the gateway and an ingress in front of it answer 401, but only one of
+      // them is cured by a WebUI secret. Read the body before choosing the form: a
+      // proxy rejection must send the whole document to its own login redirect.
+      const body = await res.text().catch(() => "");
+      if (res.status === 401 && isIngressAuthBody(body)) {
+        throw new IngressAuthRequiredError();
+      }
       throw new BootstrapAuthRequiredError(`bootstrap failed: HTTP ${res.status}`);
     }
     if (res.status === 503) {

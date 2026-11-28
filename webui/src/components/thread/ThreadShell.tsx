@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { composerUsageSnapshots, type ComposerUsageSnapshot } from "@/lib/model-request";
+import { isIngressAuthError, redirectToIngressLogin } from "@/lib/ingress-auth";
 
 import { FilePreviewAvailabilityProvider } from "@/components/FilePreviewAvailabilityContext";
 import { FilePreviewPanel } from "@/components/FilePreviewPanel";
@@ -733,11 +734,18 @@ export function ThreadShell({
       : fetchFilePreviewAvailability(getToken(), previewSessionKey, path);
     const pending = request.catch(
       (error: unknown) => {
+        if (isIngressAuthError(error)) {
+          // An expired proxy session reads exactly like "that file does not exist"
+          // unless we say otherwise: send the document to the login redirect instead
+          // of letting the preview claim the file is gone.
+          redirectToIngressLogin();
+          return false;
+        }
         if (error instanceof ApiError) {
           if (error.status === 404 && /API route not found/i.test(error.message)) {
             return true;
           }
-          if ([400, 403, 404, 413, 415].includes(error.status)) return false;
+          if ([400, 401, 403, 404, 413, 415].includes(error.status)) return false;
         }
         return false;
       },
