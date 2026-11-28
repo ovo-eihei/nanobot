@@ -16,24 +16,21 @@ def _loop(defaults: AgentDefaults, gateway: GatewayConfig) -> AgentLoop:
 
 
 def test_knobs_follow_the_live_config_objects_that_reload_mutates() -> None:
-    defaults = AgentDefaults(max_tool_result_chars=16_000, provider_retry_mode="standard", unified_session=False)
+    defaults = AgentDefaults(max_tool_result_chars=16_000, provider_retry_mode="standard")
     gateway = GatewayConfig(restart_mode="auto")
     loop = _loop(defaults, gateway)
 
     assert loop.max_tool_result_chars == 16_000
     assert loop.provider_retry_mode == "standard"
-    assert loop.unified_session is False
     assert loop.restart_mode == "auto"
 
     # 模拟热重载：watcher 原地改这两个对象，不替换指针
     defaults.max_tool_result_chars = 4_000
     defaults.provider_retry_mode = "off"
-    defaults.unified_session = True
     gateway.restart_mode = "exit"
 
     assert loop.max_tool_result_chars == 4_000
     assert loop.provider_retry_mode == "off"
-    assert loop.unified_session is True
     assert loop.restart_mode == "exit"
 
 
@@ -54,8 +51,4 @@ def test_loop_without_init_falls_back_to_schema_defaults() -> None:
 
     assert loop.max_tool_result_chars == 16_000
     assert loop.provider_retry_mode == "standard"
-    assert loop.unified_session is False
     assert loop.restart_mode == "auto"
-
-    loop.unified_session = True
-    assert loop.unified_session is True
