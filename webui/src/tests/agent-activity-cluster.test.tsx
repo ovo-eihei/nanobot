@@ -754,11 +754,14 @@ describe("AgentActivityCluster", () => {
             fireEvent.click(toggle);
           }
           const diff = screen.getByTestId("file-edit-diff");
-          expect(screen.getByText("Before edit")).toBeVisible();
-          expect(screen.getByText("After edit")).toBeVisible();
-          expect(screen.getByText("Before edit").compareDocumentPosition(diff)
+          // A followed reasoning row renders its full text in the open panel too, so the
+          // same words appear twice; the order check only needs the first instance.
+          const firstText = (text: string) => screen.getAllByText(text)[0];
+          expect(firstText("Before edit")).toBeVisible();
+          expect(firstText("After edit")).toBeVisible();
+          expect(firstText("Before edit").compareDocumentPosition(diff)
             & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-          expect(diff.compareDocumentPosition(screen.getByText("After edit"))
+          expect(diff.compareDocumentPosition(firstText("After edit"))
             & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
           assertIndependentDiff();
         };
@@ -2559,5 +2562,27 @@ describe("AgentActivityCluster", () => {
     expect(panel.textContent).toContain("DONE");
     expect(container.innerHTML).not.toContain("sk-proj-1234567890-secret");
     expect(panel.textContent).toMatch(/<redacted>/);
+  });
+});
+
+describe("reasoning rows inside an activity block", () => {
+  it("opens the newest thinking step as soon as the block expands", () => {
+    const messages: UIMessage[] = [
+      { id: "think-1", role: "assistant", content: "", reasoning: "first thought", createdAt: 1 },
+      { id: "think-2", role: "assistant", content: "", reasoning: "latest thought", createdAt: 2 },
+    ];
+    render(
+      <AgentActivityCluster messages={messages} isTurnStreaming hasBodyBelow={false} />,
+    );
+    expect(screen.queryByTestId("activity-detail-panel")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Working for / }));
+
+    const panel = screen.getByTestId("activity-detail-panel");
+    expect(panel).toBeInTheDocument();
+    expect(panel.textContent).toContain("latest thought");
+    // One open slot per activity block, not one per row.
+    expect(screen.getAllByTestId("activity-toggle")[0]).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getAllByTestId("activity-toggle")[1]).toHaveAttribute("aria-expanded", "true");
   });
 });

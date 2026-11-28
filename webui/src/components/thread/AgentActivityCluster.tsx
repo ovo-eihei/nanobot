@@ -639,7 +639,14 @@ const ActivityMessageTimeline = memo(function ActivityMessageTimeline({
       );
     }
   });
-  return <>{items}</>;
+  // One open slot for the whole activity block, reasoning rows included. Wrapping only
+  // the trace branch would leave every thinking row outside the group, so it could
+  // never take the automatic "newest step" slot and had to be opened by hand.
+  return (
+    <ActivityDetailGroup>
+      {items}
+    </ActivityDetailGroup>
+  );
 });
 
 /**
@@ -975,11 +982,7 @@ function ActivityTraceTimeline({
   }
 
   if (!items.length) return null;
-  return (
-    <ActivityDetailGroup>
-      {items}
-    </ActivityDetailGroup>
-  );
+  return <>{items}</>;
 }
 
 function ExecSessionCheckGroup({ events, turnActive }: { events: ToolProgressEvent[]; turnActive: boolean }) {

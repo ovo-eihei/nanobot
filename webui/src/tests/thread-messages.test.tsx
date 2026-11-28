@@ -131,14 +131,17 @@ describe("ThreadMessages", () => {
         expect(container.querySelectorAll(`[id="${detailsId}"]`)).toHaveLength(1);
         fireEvent.click(disclosure);
         const diff = assertIndependentDiff();
-        expect(screen.getByText("Before edit").compareDocumentPosition(diff)
+        // Reasoning rows render their full text in the opened panel as well; compare
+        // against the first instance so this stays a position check, not a count check.
+        const firstText = (text: string) => screen.getAllByText(text)[0];
+        expect(firstText("Before edit").compareDocumentPosition(diff)
           & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(diff.compareDocumentPosition(screen.getByText("After edit"))
+        expect(diff.compareDocumentPosition(firstText("After edit"))
           & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         fireEvent.click(screen.getAllByRole("button", { name: /Worked for 5s.*Collapse activity/ })[0]);
         assertIndependentDiff();
-        expect(screen.getByText("Before edit").closest('[aria-hidden="true"][inert]')).not.toBeNull();
-        expect(screen.getByText("After edit").closest('[aria-hidden="true"][inert]')).not.toBeNull();
+        expect(firstText("Before edit").closest('[aria-hidden="true"][inert]')).not.toBeNull();
+        expect(firstText("After edit").closest('[aria-hidden="true"][inert]')).not.toBeNull();
 
         rerender(<ThreadMessages messages={[messages[0], messages[2], messages[4]]} isStreaming={false} />);
         assertIndependentDiff();
