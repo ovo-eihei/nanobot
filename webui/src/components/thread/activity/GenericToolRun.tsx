@@ -17,6 +17,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ActivityStep } from "@/components/thread/activity/ActivityStep";
+import { ActivityDetailPanel, formatDetailValue } from "@/components/thread/activity/ActivityDetailPanel";
 import {
   describeGenericToolRun,
   type GenericToolRunItem,
@@ -37,6 +38,7 @@ export function GenericToolRun({ items }: { items: GenericToolRunItem[] }) {
   const { t } = useTranslation();
   const model = useMemo(() => buildModel(items, t), [items, t]);
   const action = formatActivityTarget(t, model.label, model.detail);
+  const panel = useMemo(() => buildPanel(items, t), [items, t]);
 
   return (
     <ActivityStep
@@ -45,8 +47,35 @@ export function GenericToolRun({ items }: { items: GenericToolRunItem[] }) {
       tone={model.status === "error" ? "error" : model.status === "done" ? "success" : "active"}
       label={action}
       detail={model.aside}
+      panel={panel}
+      panelLabel={model.label}
     />
   );
+}
+
+/**
+ * Arguments and output for every call in the run. A grouped row (five reads, say) keeps
+ * one block per call so the reader can tell which output belongs to which input.
+ */
+function buildPanel(
+  items: GenericToolRunItem[],
+  t: ReturnType<typeof useTranslation>["t"],
+) {
+  const blocks = items.map((item) => {
+    const argumentsText = item.trace.fields
+      .map((field) => `${field.key}: ${field.value}`)
+      .join("\n");
+    const sections = [
+      ...(argumentsText ? [{ label: t("message.agentActivity.detailInput"), value: argumentsText }] : []),
+      ...(item.result !== undefined && item.result !== null
+        ? [{ label: t("message.agentActivity.detailOutput"), value: formatDetailValue(item.result) }]
+        : []),
+      ...(item.error ? [{ label: t("message.agentActivity.detailError"), value: item.error }] : []),
+    ];
+    return { heading: items.length > 1 ? item.trace.name : undefined, sections };
+  }).filter((block) => block.sections.length > 0);
+  if (blocks.length === 0) return undefined;
+  return <ActivityDetailPanel blocks={blocks} />;
 }
 
 function buildModel(items: GenericToolRunItem[], t: ReturnType<typeof useTranslation>["t"]): GenericToolRunModel {

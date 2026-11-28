@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { MarkdownText } from "@/components/MarkdownText";
 import { cliAppInitials, mcpPresetInitials } from "@/components/CliAppMentionText";
 import { ActivityStep } from "@/components/thread/activity/ActivityStep";
+import { ActivityDetailPanel, formatDetailValue } from "@/components/thread/activity/ActivityDetailPanel";
 import { coalesceActivityMessages } from "@/components/thread/activity/activity-message-model";
 import {
   compactActivityPath,
@@ -77,6 +78,7 @@ const EMPTY_MCP_PRESETS: McpPresetInfo[] = [];
 interface ActivityCounts {
   reasoningSteps: number;
   toolCalls: number;
+  failedToolCalls: number;
   modelSegments: number;
   cliCount: number;
   mcpCount: number;
@@ -115,9 +117,18 @@ function countActivity(
   let reasoningSteps = 0;
   let toolCalls = 0;
   let modelSegments = 0;
+  // One call can stream several events; count a failure once per call id so a retried
+  // tool does not inflate the header.
+  const failedCallIds = new Set<string>();
+  let failedUnnamed = 0;
   const cliCount = cliRuns.length;
   const mcpCount = mcpRuns.length;
   for (const m of messages) {
+    for (const event of m.toolEvents ?? []) {
+      if (event.phase !== "error") continue;
+      if (event.call_id) failedCallIds.add(event.call_id);
+      else failedUnnamed += 1;
+    }
     if (m.activityKind === "model") {
       modelSegments += 1;
       continue;
@@ -142,6 +153,9 @@ function countActivity(
   return {
     reasoningSteps,
     toolCalls,
+    failedToolCalls: failedCallIds.size + failedUnnamed
+      + cliRuns.filter((run) => run.status === "error").length
+      + mcpRuns.filter((run) => run.status === "error").length,
     modelSegments,
     cliCount,
     mcpCount,
@@ -277,6 +291,7 @@ function FoldedAgentActivity({
   const {
     reasoningSteps,
     toolCalls,
+    failedToolCalls,
     modelSegments,
     cliCount,
     mcpCount,
@@ -323,6 +338,16 @@ function FoldedAgentActivity({
     startedAtMs,
   );
   const activityDuration = formatActivityDuration(durationMs);
+  // Header counter, in the shape readers of agent UIs expect: how much work this turn
+  // actually did, and whether any of it failed. Only tool-ish activity is counted.
+  const toolRunTotal = toolCalls + cliCount + mcpCount;
+  const activitySummary = toolRunTotal > 0
+    ? failedToolCalls > 0
+      ? t("message.agentActivity.toolRunSummaryWithFailures", {
+        total: toolRunTotal, failed: failedToolCalls,
+      })
+      : t("message.agentActivity.toolRunSummary", { total: toolRunTotal })
+    : null;
   const showActivityPreview = isTurnStreaming && hasVisibleActivity && !outerExpanded && !hideHeader && !retryStatus;
   const preview = useMemo(() => {
     if (!showActivityPreview) return null;
@@ -416,6 +441,7 @@ function FoldedAgentActivity({
         collapseLabel={t("message.collapseActivity")}
         contentId={detailsId}
         label={activityLabel}
+        summary={activitySummary}
         preview={preview}
         compactPreview={mobile && preview !== null}
         hasDetails={hasVisibleActivity}
@@ -680,6 +706,7 @@ function ActivityTraceList({
         trace,
         status: explicitState?.status === "running" && !active ? "done" : explicitState?.status ?? fallbackStatus,
         error: explicitState?.error,
+        result: explicitState?.result,
       };
       const previous = genericItems[genericItems.length - 1];
       if (previous && !canGroupGenericToolRuns(previous, item)) flushGenericItems(String(index));
@@ -1023,6 +1050,16 @@ function ActivityTraceRow({
       />
     );
   }
+  // Offer the inline panel only when there is more than the call itself to read:
+  // a row that just echoes its own arguments gains nothing from a second copy.
+  const sections = [
+    ...(state?.result !== undefined && state?.result !== null
+      ? [{ label: t("message.agentActivity.detailOutput"), value: formatDetailValue(state.result) }]
+      : []),
+    ...(state?.error
+      ? [{ label: t("message.agentActivity.detailError"), value: state.error }]
+      : []),
+  ];
   return (
     <ActivityStep
       icon={Icon}
@@ -1031,6 +1068,10 @@ function ActivityTraceRow({
       label={trace.kind === "search" ? trace.label : formatActivityTarget(t, trace.label, trace.detail)}
       detail={trace.kind === "search" ? trace.detail : trace.aside}
       labelClassName={trace.kind === "search" && trace.detail ? "max-w-[50%]" : undefined}
+      panel={sections.length
+        ? <ActivityDetailPanel blocks={[{ sections }]} />
+        : undefined}
+      panelLabel={typeof trace.label === "string" ? trace.label : undefined}
     />
   );
 }

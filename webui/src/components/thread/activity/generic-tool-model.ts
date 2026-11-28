@@ -37,6 +37,8 @@ export interface GenericToolRunItem {
   trace: GenericToolTrace;
   status: GenericToolStatus;
   error?: string;
+  /** Raw gateway payload for this call, shown in the expanded detail panel. */
+  result?: unknown;
 }
 
 export interface GenericToolPresentation {

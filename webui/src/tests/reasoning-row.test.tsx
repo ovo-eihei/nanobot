@@ -4,30 +4,29 @@ import { expect, it } from "vitest";
 
 import { ReasoningRow } from "@/components/thread/activity/ReasoningRow";
 
-it("shows clipped reasoning in the shared tooltip on hover and keyboard focus", async () => {
+it("reveals the full reasoning text in an inline panel on click and keyboard", async () => {
   const user = userEvent.setup();
   const text = 'The user is saying "hi" again. I should respond in Chinese, concisely and in a friendly manner.';
-  const { container } = render(<ReasoningRow text={text} streaming={false} />);
-  const line = screen.getByTestId("activity-line");
+  render(<ReasoningRow text={text} streaming={false} />);
+  const toggle = screen.getByTestId("activity-toggle");
 
-  const clippedLabel = line.querySelector(".truncate") as HTMLElement;
-  Object.defineProperties(clippedLabel, {
-    clientWidth: { value: 100 },
-    scrollWidth: { value: 200 },
-  });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByTestId("activity-detail-panel")).not.toBeInTheDocument();
 
-  expect(container.querySelector("[title]")).toBeNull();
-  await user.hover(line);
-  expect(await screen.findByRole("tooltip")).toHaveTextContent(text);
-  await user.unhover(line);
-  await user.tab();
-  expect(line).toHaveFocus();
-  expect(await screen.findByRole("tooltip")).toHaveTextContent(text);
-  await user.keyboard("{Escape}");
-  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  await user.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByTestId("activity-detail-panel")).toHaveTextContent(text);
+
+  await user.click(toggle);
+  expect(screen.queryByTestId("activity-detail-panel")).not.toBeInTheDocument();
+
+  // The row is a real button, so the keyboard path is the same control.
+  expect(toggle).toHaveFocus();
+  await user.keyboard("{Enter}");
+  expect(screen.getByTestId("activity-detail-panel")).toHaveTextContent(text);
 });
 
-it("bounds reasoning text without repainting a truncated label and keeps the complete tooltip current", async () => {
+it("bounds reasoning text without repainting a truncated label and keeps the open panel current", async () => {
   const user = userEvent.setup();
   const text = "A long reasoning paragraph. ".repeat(2_000) + "original tail";
   const { container, rerender } = render(<ReasoningRow text={text} streaming />);
@@ -36,15 +35,12 @@ it("bounds reasoning text without repainting a truncated label and keeps the com
   expect(line.textContent).toBe(text.slice(0, 512) + "…");
   expect(container.querySelector("[data-sheen-text]")).toBeNull();
   expect(screen.getByTestId("activity-reasoning-marker")).toHaveAttribute("data-state", "thinking");
-  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
-  await user.tab();
-  expect(line).toHaveFocus();
-  expect(await screen.findByRole("tooltip")).toHaveTextContent(text);
+  await user.click(screen.getByTestId("activity-toggle"));
+  expect(screen.getByTestId("activity-detail-panel")).toHaveTextContent(text);
+
   rerender(<ReasoningRow text={text + " latest tail"} streaming />);
-  expect(screen.getByRole("tooltip")).toHaveTextContent(text + " latest tail");
-  await user.keyboard("{Escape}");
-  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  expect(screen.getByTestId("activity-detail-panel")).toHaveTextContent(text + " latest tail");
   expect(line.textContent).toBe(text.slice(0, 512) + "…");
 });
 

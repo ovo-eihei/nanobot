@@ -2410,7 +2410,7 @@ describe("AgentActivityCluster", () => {
     expect(steps.length).toBeGreaterThanOrEqual(3);
     for (const step of steps) {
       expect(step).toHaveClass("grid-cols-[1.125rem_minmax(0,1fr)]");
-      const line = step.children[1]?.firstElementChild;
+      const line = step.querySelector('[data-testid="activity-line"]');
       expect(line).toHaveClass("overflow-hidden");
       expect(line).toHaveClass("whitespace-nowrap");
       expect(step.querySelector("br")).not.toBeInTheDocument();
@@ -2467,5 +2467,82 @@ describe("AgentActivityCluster", () => {
     expect(container.innerHTML).not.toMatch(/xoxb-1234567890-secret|mcp-private-value|sk-proj-1234567890-secret|private-payload/);
     expect(container.textContent).not.toMatch(/run_cli_app\(|browser_fill\(|third_party_sync\(/);
     expect(container.textContent).toMatch(/<redacted>|••••/);
+    // Expanding whatever rows are expandable must not become a way around the
+    // invariant above.
+    for (const toggle of screen.queryAllByTestId("activity-toggle")) {
+      fireEvent.click(toggle);
+    }
+    expect(container.innerHTML).not.toMatch(/xoxb-1234567890-secret|mcp-private-value|sk-proj-1234567890-secret|private-payload/);
+    expect(container.textContent).not.toMatch(/run_cli_app\(|browser_fill\(|third_party_sync\(/);
+  });
+
+  it("counts tool calls and failures in the activity header", () => {
+    const okLine = 'read_file({"path":"a.txt"})';
+    const badLine = 'grep({"pattern":"x"})';
+    render(
+      <AgentActivityCluster
+        messages={[
+          {
+            id: "two-calls",
+            role: "tool",
+            kind: "trace",
+            content: badLine,
+            traces: [okLine, badLine],
+            toolEvents: [
+              { phase: "end", call_id: "c1", name: "read_file", arguments: { path: "a.txt" } },
+              { phase: "error", call_id: "c2", name: "grep", arguments: { pattern: "x" }, error: "no matches" },
+              { phase: "error", call_id: "c2", name: "grep", arguments: { pattern: "x" }, error: "no matches" },
+            ],
+            createdAt: 1,
+          },
+        ]}
+        isTurnStreaming={false}
+        hasBodyBelow={false}
+      />,
+    );
+
+    // One call id failed twice in the stream: the header counts the call, not the event.
+    expect(screen.getByText("2 tool calls, 1 failed")).toBeInTheDocument();
+  });
+
+  it("redacts credentials in an expanded tool detail panel", () => {
+    const line = 'read_file({"file_path":"workspace/.env"})';
+    const { container } = render(
+      <AgentActivityCluster
+        messages={[
+          {
+            id: "detail-row",
+            role: "tool",
+            kind: "trace",
+            content: line,
+            traces: [line],
+            toolEvents: [
+              {
+                phase: "end",
+                call_id: "call-1",
+                name: "read_file",
+                arguments: { file_path: "workspace/.env" },
+                result: "OPENAI_API_KEY=sk-proj-1234567890-secret\nDONE",
+              },
+            ],
+            createdAt: 1,
+          },
+        ]}
+        isTurnStreaming={false}
+        hasBodyBelow={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Worked/ }));
+    fireEvent.click(screen.getByTestId("activity-toggle"));
+
+    const panel = screen.getByTestId("activity-detail-panel");
+    expect(panel).toBeInTheDocument();
+    // One bounded scroll box for the whole panel, so a long output cannot stretch the
+    // transcript and the viewport's wheel guard can recognise it.
+    expect(panel).toHaveAttribute("data-thread-internal-scroll", "");
+    expect(panel.textContent).toContain("workspace/.env");
+    expect(panel.textContent).toContain("DONE");
+    expect(container.innerHTML).not.toContain("sk-proj-1234567890-secret");
+    expect(panel.textContent).toMatch(/<redacted>/);
   });
 });

@@ -1423,6 +1423,32 @@ describe("ThreadViewport", () => {
     }
   });
 
+  it("keeps gestures inside an expanded activity panel out of the history path", () => {
+    const onLoadOlder = vi.fn();
+    const { container } = render(
+      <ThreadViewport messages={messages} isStreaming={false}
+        hasMoreBefore onLoadOlder={onLoadOlder} />,
+    );
+    const scroller = getScroller(container);
+    mockScrollGeometry(scroller, 746, 746);
+
+    const panel = document.createElement("div");
+    panel.setAttribute("data-thread-internal-scroll", "");
+    scroller.appendChild(panel);
+
+    // Reading a long tool output must not page the transcript or pause auto-follow.
+    fireEvent.wheel(panel, { deltaY: -100 });
+    fireEvent.touchStart(panel, { touches: [{ clientX: 100, clientY: 200 }] });
+    fireEvent.touchMove(panel, { touches: [{ clientX: 100, clientY: 380 }] });
+    fireEvent.touchEnd(panel);
+    expect(onLoadOlder).not.toHaveBeenCalled();
+
+    // The same gesture on the transcript itself still pages history.
+    fireEvent.wheel(scroller, { deltaY: -100 });
+    expect(onLoadOlder).toHaveBeenCalledTimes(1);
+    panel.remove();
+  });
+
   it.each(["wheel", "touch", "keyboard"] as const)(
     "requests older history on %s intent when the initial page does not overflow",
     (input) => {

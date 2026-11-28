@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
 import { StreamingLabelSheen } from "@/components/ui/streaming-label-sheen";
@@ -17,6 +17,13 @@ export interface ActivityStepProps {
   detail?: string;
   detailClassName?: string;
   tooltipContent?: ReactNode;
+  /**
+   * Full-content body revealed when the row is activated. Setting it turns the row into
+   * a button and drops the hover tooltip: a reader who can open a panel should not have
+   * to discover a second, floating way to read the same text.
+   */
+  panel?: ReactNode;
+  panelLabel?: string;
   ariaLabel?: string;
   active?: boolean;
   animateLabel?: boolean;
@@ -37,6 +44,8 @@ export function ActivityStep({
   detail,
   detailClassName,
   tooltipContent,
+  panel,
+  panelLabel,
   ariaLabel,
   active = false,
   animateLabel = true,
@@ -49,6 +58,9 @@ export function ActivityStep({
 }: ActivityStepProps) {
   const lineRef = useRef<HTMLDivElement>(null);
   const [hintOpen, setHintOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const panelId = useId();
+  const expandable = panel !== undefined;
   const textLabel = typeof label === "string" ? [label, detail].filter(Boolean).join("\n") : undefined;
   const activityMarker = (
     <span
@@ -79,11 +91,11 @@ export function ActivityStep({
     <div
       ref={lineRef}
       data-testid="activity-line"
-      tabIndex={typeof label === "string" ? 0 : undefined}
+      tabIndex={typeof label === "string" && !expandable ? 0 : undefined}
       aria-label={detail && typeof label === "string" ? `${label}, ${detail}` : undefined}
       className={cn(
         "flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap",
-        formControlFocusClassName,
+        expandable ? "cursor-pointer" : formControlFocusClassName,
       )}
     >
       <span className={cn("flex min-w-0 flex-1 items-baseline", detail && "gap-2")}>
@@ -123,7 +135,28 @@ export function ActivityStep({
         <HoverHint content={markerLabel}>{activityMarker}</HoverHint>
       ) : activityMarker : null}
       <div className={cn("min-w-0", contentClassName)}>
-        {typeof label === "string" ? (
+        {expandable ? (
+          <>
+            <button
+              type="button"
+              data-testid="activity-toggle"
+              aria-expanded={panelOpen}
+              aria-controls={panelId}
+              onClick={() => setPanelOpen((current) => !current)}
+              className={cn(
+                "w-full min-w-0 appearance-none rounded-sm bg-transparent text-left",
+                formControlFocusClassName,
+              )}
+            >
+              {line}
+            </button>
+            {panelOpen ? (
+              <div id={panelId} role="region" aria-label={panelLabel} className="mt-1 min-w-0">
+                {panel}
+              </div>
+            ) : null}
+          </>
+        ) : typeof label === "string" ? (
           <TooltipProvider>
             <Tooltip open={hintOpen} onOpenChange={(open) => {
               const truncated = Array.from(lineRef.current?.querySelectorAll<HTMLElement>(".truncate") ?? [])

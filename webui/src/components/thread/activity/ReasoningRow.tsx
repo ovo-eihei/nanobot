@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 import { ActivityStep } from "./ActivityStep";
+import { ActivityDetailPanel } from "./ActivityDetailPanel";
 import { compactReasoningPreview } from "./reasoning-preview";
 
 export function ReasoningRow({
@@ -26,6 +27,12 @@ export function ReasoningRow({
   const label = truncated
     ? preview.slice(0, 512).replace(/[\uD800-\uDBFF]$/, "") + "…"
     : preview;
+  // The row shows a preview; the whole reasoning text belongs in the inline panel,
+  // not in a hover card that vanishes as soon as the reader reaches for it.
+  const fullText = text.trim();
+  const panel = fullText
+    ? <ActivityDetailPanel blocks={[{ sections: [{ label: fallback, value: fullText, kind: "prose" }] }]} />
+    : undefined;
   return (
     <ActivityStep
       marker={<ReasoningMarker streaming={streaming} />}
@@ -34,6 +41,8 @@ export function ReasoningRow({
       tone={streaming ? "active" : "success"}
       label={label}
       tooltipContent={preview}
+      panel={panel}
+      panelLabel={fallback}
       labelClassName="italic text-muted-foreground/78"
       contentClassName="overflow-hidden"
       className={className}

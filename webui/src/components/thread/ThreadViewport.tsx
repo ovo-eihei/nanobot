@@ -1090,6 +1090,10 @@ export const ThreadViewport = forwardRef<ThreadViewportHandle, ThreadViewportPro
         event.defaultPrevented
         || event.ctrlKey
         || Math.abs(event.deltaY) <= Math.abs(event.deltaX)
+        // A nested scroll region (an expanded activity panel) owns its own wheel:
+        // reading a long tool output must not also drag the transcript through history.
+        || (event.target instanceof Element
+          && event.target.closest("[data-thread-internal-scroll]") !== null)
       ) {
         return;
       }
@@ -1148,6 +1152,11 @@ export const ThreadViewport = forwardRef<ThreadViewportHandle, ThreadViewportPro
         return;
       }
       if (!gesture || !touch || event.defaultPrevented) return;
+      if (event.target instanceof Element
+        && event.target.closest("[data-thread-internal-scroll]") !== null) {
+        // Same rule as the wheel path: the panel scrolls, the camera stays put.
+        return;
+      }
       const delta = gesture.lastY - touch.clientY;
       gesture.lastY = touch.clientY;
       const horizontalTravel = Math.abs(touch.clientX - gesture.startX);

@@ -11,6 +11,8 @@ interface ThinkingReasoningShellProps {
   collapseLabel?: string;
   contentId?: string;
   label: string;
+  /** Secondary counter next to the label, e.g. "53 tool calls, 1 failed". */
+  summary?: ReactNode;
   preview?: ReactNode;
   compactPreview?: boolean;
   children: ReactNode;
@@ -26,6 +28,7 @@ export function ThinkingReasoningShell({
   collapseLabel,
   contentId: providedContentId,
   label,
+  summary,
   preview,
   compactPreview = false,
   children,
@@ -55,6 +58,11 @@ export function ThinkingReasoningShell({
         {active ? <path className="activity-current-trace" pathLength={100} d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" /> : null}
       </Activity>
       {!compactPreview && headerLabel}
+      {summary ? (
+        <span className="min-w-0 shrink-0 text-[12px] leading-4 text-muted-foreground/75 tabular-nums">
+          {summary}
+        </span>
+      ) : null}
     </>
   );
   return (
