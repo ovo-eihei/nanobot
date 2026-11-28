@@ -1,11 +1,15 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
 import { StreamingLabelSheen } from "@/components/ui/streaming-label-sheen";
 import { formControlFocusClassName } from "@/components/ui/form-control";
 import { HoverHint, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useActivityDetailGroup } from "./ActivityDetailGroup";
+import { THREAD_NEAR_BOTTOM_PX } from "../thread-motion";
 import { cn } from "@/lib/utils";
+
+/** The transcript's own scrolling surface, which a panel can grow inside. */
+const THREAD_SCROLLER_SELECTOR = "[data-testid=thread-message-region]";
 
 export type ActivityStepTone = "neutral" | "active" | "success" | "error";
 
@@ -60,6 +64,9 @@ export function ActivityStep({
   const lineRef = useRef<HTMLDivElement>(null);
   const [hintOpen, setHintOpen] = useState(false);
   const [localPanelOpen, setLocalPanelOpen] = useState(false);
+  // Last reading distance to the transcript tail, sampled while this row was closed.
+  const tailDistanceRef = useRef<number | null>(null);
+  const wasPanelOpenRef = useRef(false);
   const panelId = useId();
   const group = useActivityDetailGroup();
   const expandable = panel !== undefined;
@@ -74,6 +81,22 @@ export function ActivityStep({
     if (!expandable || !group) return;
     return group.register(panelId);
   }, [expandable, group, panelId]);
+  // Opening a panel makes the transcript taller without any scroll of its own, so the
+  // reader can end up stranded above the tail they were following. When the row was
+  // sitting at the tail just before it opened, hold the tail instead of leaving them
+  // behind. Closing never pulls anyone anywhere.
+  useLayoutEffect(() => {
+    const scroller = lineRef.current?.closest<HTMLElement>(THREAD_SCROLLER_SELECTOR);
+    if (!scroller) return;
+    const distance = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+    if (wasPanelOpenRef.current !== panelOpen && panelOpen
+      && tailDistanceRef.current !== null
+      && tailDistanceRef.current <= THREAD_NEAR_BOTTOM_PX) {
+      scroller.scrollTop = scroller.scrollHeight - scroller.clientHeight;
+    }
+    wasPanelOpenRef.current = panelOpen;
+    tailDistanceRef.current = distance;
+  }, [panelOpen]);
   const textLabel = typeof label === "string" ? [label, detail].filter(Boolean).join("\n") : undefined;
   const activityMarker = (
     <span

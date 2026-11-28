@@ -22,6 +22,7 @@ import { isActivityWindowMember } from "@/lib/activity-timeline";
 import { ThreadCameraController } from "@/components/thread/thread-camera";
 import { HISTORY_HOLD_PX, ThreadHistorySpring, type HistoryRevealPhase } from "@/components/thread/thread-history-spring";
 import {
+  THREAD_NEAR_BOTTOM_PX,
   ThreadMotionCoordinator,
   type ThreadMotionGeometry,
 } from "@/components/thread/thread-motion";
@@ -79,10 +80,10 @@ interface ThreadViewportProps {
   onQuoteSelection?: (text: string) => void;
 }
 
-const NEAR_BOTTOM_PX = 48;
 const PROMPT_TOP_INSET_PX = 48;
 const HISTORY_PREFETCH_MIN_PX = 160;
 const HISTORY_PREFETCH_MAX_PX = 480;
+const NEAR_BOTTOM_PX = THREAD_NEAR_BOTTOM_PX;
 const DEFAULT_SCROLL_BUTTON_BOTTOM_PX = 192;
 const EXTERNAL_COMPOSER_SCROLL_BUTTON_BOTTOM_PX = 16;
 const SCROLL_BUTTON_COMPOSER_GAP_PX = 16;

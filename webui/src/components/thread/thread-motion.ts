@@ -118,6 +118,9 @@ interface ThreadMotionCoordinatorOptions {
   scheduler?: ThreadMotionScheduler;
 }
 
+/** How close to the live tail still counts as "reading the tail". */
+export const THREAD_NEAR_BOTTOM_PX = 48;
+
 const GEOMETRY_EPSILON_PX = 0.5;
 
 type ThreadScrollOwner = "automatic" | "navigation" | "user";
