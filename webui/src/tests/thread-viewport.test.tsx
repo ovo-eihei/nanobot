@@ -1070,6 +1070,32 @@ describe("ThreadViewport", () => {
       scrollTo: { configurable: true, value: scrollTo },
     });
 
+    const input = screen.getByLabelText("Message input");
+    act(() => {
+      input.focus();
+      fireEvent.focusIn(input);
+    });
+
+    await waitFor(() => expect(scroller.scrollTop).toBe(1800));
+  });
+
+  it("keeps the reading position when the composer is focused while browsing history", async () => {
+    const scrollTo = vi.fn();
+    const { container } = render(
+      <ThreadViewport
+        messages={messages}
+        isStreaming={false}
+        composer={<textarea aria-label="Message input" />}
+      />,
+    );
+    const scroller = getScroller(container);
+    Object.defineProperties(scroller, {
+      scrollHeight: { configurable: true, value: 2400 },
+      clientHeight: { configurable: true, value: 600 },
+      scrollTop: { configurable: true, writable: true, value: 0 },
+      scrollTo: { configurable: true, value: scrollTo },
+    });
+
     act(() => {
       dispatchUserScroll(scroller);
     });
@@ -1081,7 +1107,8 @@ describe("ThreadViewport", () => {
       fireEvent.focusIn(input);
     });
 
-    await waitFor(() => expect(scroller.scrollTop).toBe(1800));
+    await new Promise((resolve) => window.setTimeout(resolve, 20));
+    expect(scroller.scrollTop).toBe(0);
   });
 
   it("scrolls recent messages into view when the focused composer resizes the visual viewport without an inset", async () => {

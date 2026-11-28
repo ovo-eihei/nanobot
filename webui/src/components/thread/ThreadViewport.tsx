@@ -761,7 +761,14 @@ export const ThreadViewport = forwardRef<ThreadViewportHandle, ThreadViewportPro
       setKeyboardInsetBottom((current) =>
         Math.abs(current - next) < 1 ? current : next,
       );
-      if (composerFocused && !isStreaming && !anchoredTurnIdRef.current) {
+      if (
+        composerFocused
+        && !isStreaming
+        && !anchoredTurnIdRef.current
+        // Reading position wins over the composer: a reader who scrolled away to
+        // re-read an older answer must not be yanked back for tapping the input.
+        && !threadMotionRef.current?.isAutoFollowPaused()
+      ) {
         scrollToBottom(false, { force: true });
       }
     };
